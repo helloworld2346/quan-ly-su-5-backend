@@ -98,6 +98,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
         }
         DonBaoCaoEntity.setStatus(Status.Nháp);
         DonBaoCaoEntity.setDonVi(donViEntity);
+        DonBaoCaoEntity.setChuKySo(request.getChuKySo());
         DonBaoCaoEntity = DonBaoCaoRepo.save(DonBaoCaoEntity);
         nhatKyService.createNhatKy(NhatKyRequest.builder()
                 .doiTuong(DoiTuongNhatKy.BAO_CAO)
@@ -372,21 +373,23 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
                             .build());
                     return new AppException(ErrorCode.DONBAOCAO_NOT_FOUND);
                 });
-        if (!DonBaoCao.getStatus().equals(Status.Đã_Duyệt)) {
+        if (!DonBaoCao.getStatus().equals(Status.Chờ_Duyệt)) {
             DonBaoCao.setStatus(Status.Nháp);
-            DonBaoCao.setGhiChu("");
-            DonBaoCaoMapper.update(DonBaoCao, update);
-            DonBaoCaoRepo.save(DonBaoCao);
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                    .hanhDong(HanhDongNhatKy.APPROVE)
-                    .doiTuongId(DonBaoCao.getIdDonBaoCao())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập thông tin đơn báo cáo thành "+Status.Nháp)
-                    .build());
-
+        }else{
+            DonBaoCao.setStatus(Status.Chờ_Duyệt);
         }
+        DonBaoCao.setGhiChu("");
+        DonBaoCao.setChuKySo(update.getChuKySo());
+        DonBaoCaoMapper.update(DonBaoCao, update);
+        DonBaoCaoRepo.save(DonBaoCao);
+        nhatKyService.createNhatKy(NhatKyRequest.builder()
+                .doiTuong(DoiTuongNhatKy.BAO_CAO)
+                .hanhDong(HanhDongNhatKy.APPROVE)
+                .doiTuongId(DonBaoCao.getIdDonBaoCao())
+                .taiKhoan(SecurityUtils.getClaim("sub"))
+                .trangThai(TrangThaiNhatKy.THANH_CONG)
+                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập thông tin đơn báo cáo thành "+Status.Nháp)
+                .build());
         return DonBaoCaoMapper.toResponse(DonBaoCao);
     }
 

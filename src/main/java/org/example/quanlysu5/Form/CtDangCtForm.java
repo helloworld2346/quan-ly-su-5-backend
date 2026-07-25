@@ -20,6 +20,8 @@ public class CtDangCtForm {
 
     String ketQua;
 
+    String chuKySo;
+
     String kienNghi;
 
     String trucBanCtDangCt;

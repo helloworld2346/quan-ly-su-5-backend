@@ -27,6 +27,8 @@ public class CtDangCtResponse {
 
     LoaiDonBaoCao loaiDonBaoCao;
 
+    String chuKySo;
+
     String ketQua;
 
     String trucBanNoiVu;

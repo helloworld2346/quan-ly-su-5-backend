@@ -28,6 +28,7 @@ public class DonBaoCaoRequest {
     String trucBanTacChien;
     String  thongTinVang;
     LoaiDonBaoCao loaiDonBaoCao;
+    String chuKySo;
     //ca trực dựa trên thời gian tạo phiếu báo cáo mà tìm đc ca trực
     String donVi;
 }

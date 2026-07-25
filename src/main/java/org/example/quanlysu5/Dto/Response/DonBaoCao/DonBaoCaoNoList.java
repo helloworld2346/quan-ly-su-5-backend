@@ -33,6 +33,7 @@ public class DonBaoCaoNoList {
     String trucBanTacChien;
     Status trangThai;
     LoaiDonBaoCao loaiDonBaoCao;
+    String chuKySo;
     LocalDateTime thoiGianBaoCao;
     String  thongTinVang;
     CaTrucNoList caTruc;

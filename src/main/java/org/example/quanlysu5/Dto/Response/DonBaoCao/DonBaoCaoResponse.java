@@ -32,6 +32,7 @@ public class DonBaoCaoResponse {
     String trucBanChiHuy;
     String trucBanTacChien;
     Status status;
+    String chuKySo;
     LocalDateTime thoiGianBaoCao;
     LoaiDonBaoCao loaiDonBaoCao;
     String  thongTinVang;

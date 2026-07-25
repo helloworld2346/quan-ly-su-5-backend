@@ -42,6 +42,9 @@ public class DonBaoCaoEntity extends BaseEntity{
     @Column(name = "thoi_gian_gui", columnDefinition = "DATETIME COMMENT 'thời gian gửi'")
     LocalDateTime thoiGianGui;
 
+    @Column(name = "chu_ky_so", columnDefinition = "LONGTEXT COMMENT 'ảnh chữ ký số base64'")
+    String chuKySo;
+
 
     @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "VARCHAR(20) COMMENT 'Trạng thái của đơn báo cáo'", nullable = false)

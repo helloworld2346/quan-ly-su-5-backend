@@ -22,5 +22,6 @@ public class DashboardCtDangCtResponse {
     int donViCoDotXuat;
 
 
+
     List<ThongKeDonViCtDangCtResponse> danhSachDonVi;
 }

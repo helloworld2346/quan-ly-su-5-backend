@@ -38,6 +38,9 @@ public class CtDangCtEntity extends BaseEntity{
     @Column(name = "truc_ban_noi_vu", columnDefinition = "TEXT COMMENT 'thông tin trực ban nội vụ'")
     String trucBanNoiVu;
 
+    @Column(name = "chu_ky_so", columnDefinition = "LONGTEXT COMMENT 'ảnh chữ ký số base64'")
+    String chuKySo;
+
     @Column(name = "nguoi_tao", columnDefinition = "TEXT COMMENT 'người tạo'")
     String  nguoiTao;
 
