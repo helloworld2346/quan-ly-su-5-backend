@@ -18,6 +18,7 @@ public class DonViResponse extends BaseEntity {
     String tenDonvi;
     String donViCha;
     String kyhieuDonvi;
+    String kyhieuDayDu;
     int quanSoTong;
     int quanSoHsqBs;
     int quanSoSiQuan;

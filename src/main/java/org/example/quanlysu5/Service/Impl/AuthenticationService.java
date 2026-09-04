@@ -75,8 +75,9 @@ public class AuthenticationService {
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         var account = taiKhoanRepo
-                .findByTenDangNhapIgnoreCase(request.getUserName())
+                .findByTenDangNhapIgnoreCaseAndIsDeleted(request.getUserName(),false)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
+        log.warn(account.getTenTaiKhoan());
 
         boolean authenticated = passwordEncoder.matches(request.getPassword(), account.getMatKhau());
 
@@ -136,7 +137,7 @@ public class AuthenticationService {
         var userName = signedJWT.getJWTClaimsSet().getClaim("userName").toString();
 
         var user =
-                taiKhoanRepo.findByTenDangNhapIgnoreCase(userName).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
+                taiKhoanRepo.findByTenDangNhapIgnoreCaseAndIsDeleted(userName,false).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
 
         var token = generateToken(user,VALID_DURATION);
 

@@ -34,7 +34,6 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
     KhungGioBaoCaoRepo khungGioBaoCaoRepo;
     KhungGioBaoCaoMapper khungGioBaoCaoMapper;
     NhatKyService nhatKyService;
-    TaiKhoanServiceImpl taiKhoanService;
 
     @Override
     public List<KhungGioBaoCaoResponse> getAllKhungGioBaoCao() {
@@ -189,7 +188,7 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
         entity.setCapDonVi(request.getCapDonVi());
         entity.setIsDeleted(false);
         khungGioBaoCaoRepo.save(entity);
-        TaikhoanEntity taikhoan=taiKhoanRepo.findByTenDangNhapIgnoreCase("admin")
+        TaikhoanEntity taikhoan=taiKhoanRepo.findByTenDangNhapIgnoreCaseAndIsDeleted("admin",false)
                 .orElseThrow(()->new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
         nhatKyService.createNhatKy(NhatKyRequest.builder()
                 .doiTuong(DoiTuongNhatKy.KHUNG_GIO)

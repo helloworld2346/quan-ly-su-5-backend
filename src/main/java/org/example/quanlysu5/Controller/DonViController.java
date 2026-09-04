@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.quanlysu5.Dto.ApiResponse;
 import org.example.quanlysu5.Dto.Request.DonviRequest;
 import org.example.quanlysu5.Dto.Response.DonVi.DonViResponse;
+import org.example.quanlysu5.Dto.Response.DonVi.QuanSoBienCheResponse;
 import org.example.quanlysu5.Form.DonviForm;
 import org.example.quanlysu5.Service.DonViService;
 import org.springframework.data.domain.Page;
@@ -67,6 +68,17 @@ public class DonViController {
         return ApiResponse.<DonViResponse>builder()
                 .Result(donViService.updateDonVi(id,update))
                 .message("Cập nhập đơn vị thành công")
+                .success(true)
+                .code(0)
+                .build();
+    }
+    @GetMapping("/{maDonVi:.+}/quansobienche")
+    public ApiResponse<QuanSoBienCheResponse> tinhQuanSoBienChe(
+            @PathVariable String maDonVi) {
+
+        return ApiResponse.<QuanSoBienCheResponse>builder()
+                .Result(donViService.tinhQuanSoBienChe(maDonVi))
+                .message("Tính quân số biên chế thành công")
                 .success(true)
                 .code(0)
                 .build();

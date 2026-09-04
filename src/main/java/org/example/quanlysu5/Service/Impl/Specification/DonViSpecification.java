@@ -24,6 +24,9 @@ public class DonViSpecification {
             return null;
         };
     }
+    public static Specification<DonViEntity> chuaXoa() {
+        return (root, query, cb) -> cb.equal(root.get("isDeleted"), false);
+    }
     public static Specification<DonViEntity> hasDonViCha(String maDonViCha) {
         return (root, query, cb) -> {
 

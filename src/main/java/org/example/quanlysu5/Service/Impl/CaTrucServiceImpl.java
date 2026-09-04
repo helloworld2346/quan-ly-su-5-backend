@@ -289,7 +289,7 @@ public class CaTrucServiceImpl implements CaTrucService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        TaikhoanEntity tkentity=taiKhoanRepo.findByTenDangNhapIgnoreCase("admin")
+        TaikhoanEntity tkentity=taiKhoanRepo.findByTenDangNhapIgnoreCaseAndIsDeleted("admin",false)
                 .orElseThrow(()->new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
 
         CaTrucEntity caTruc = new CaTrucEntity();

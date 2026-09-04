@@ -2,6 +2,7 @@ package org.example.quanlysu5.Service;
 
 import org.example.quanlysu5.Dto.Request.DonBaoCaoRequest;
 import org.example.quanlysu5.Dto.Request.GhiChuRequest;
+import org.example.quanlysu5.Dto.Request.TraBaoCaoRequest;
 import org.example.quanlysu5.Dto.Response.DonBaoCao.DonBaoCaoResponse;
 import org.example.quanlysu5.Form.DonBaoCaoForm;
 import org.example.quanlysu5.Module.DonBaoCaoEntity;
@@ -39,4 +40,14 @@ public interface DonBaoCaoService {
     DonBaoCaoResponse updateDonBaoCao(String idDonBaoCao, DonBaoCaoForm update);
 
     void deleteDonBaoCao(String idDonBaoCao);
+    DonBaoCaoResponse traBaoCao(TraBaoCaoRequest request);
+    DonBaoCaoResponse returnReportToDraft(
+            String idDonBaoCao,
+            LocalDate ngayBaoCao,
+            String lyDo
+    );
+    DonBaoCaoResponse returnRepostTongHopToDraft(
+            DonBaoCaoForm update,
+            String maDonVi,
+            LocalDate ngayBaoCao    );
 }

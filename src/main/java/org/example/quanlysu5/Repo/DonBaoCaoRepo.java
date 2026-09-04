@@ -26,6 +26,14 @@ public interface DonBaoCaoRepo extends JpaRepository<DonBaoCaoEntity,String>, Jp
             LoaiDonBaoCao loaiDonBaoCao
     );
 
+    boolean existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+            String idDonVi,
+            LocalDateTime start,
+            LocalDateTime end,
+            Status status,
+            LoaiDonBaoCao loaiDonBaoCao
+    );
+
     List<DonBaoCaoEntity> findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
             String idDonVi,
             LocalDateTime start,

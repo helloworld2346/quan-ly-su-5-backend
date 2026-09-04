@@ -10,13 +10,17 @@ import org.example.quanlysu5.Dto.Response.CtDangCt.ThongKeDonViCtDangCtResponse;
 import org.example.quanlysu5.Dto.Response.ThongKe.*;
 import org.example.quanlysu5.Enum.CapDonVi;
 import org.example.quanlysu5.Enum.LoaiDonBaoCao;
+import org.example.quanlysu5.Exception.AppException;
+import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Hepler.TimeUtils;
 import org.example.quanlysu5.Module.CtDangCtEntity;
 import org.example.quanlysu5.Module.DonBaoCaoEntity;
+import org.example.quanlysu5.Module.DonViEntity;
 import org.example.quanlysu5.Module.TaikhoanEntity;
 import org.example.quanlysu5.Repo.CtDangCtRepo;
 import org.example.quanlysu5.Repo.DonBaoCaoRepo;
+import org.example.quanlysu5.Repo.DonViRepo;
 import org.example.quanlysu5.Service.TaiKhoanService;
 import org.example.quanlysu5.Service.ThongKeService;
 import org.springframework.stereotype.Service;
@@ -35,6 +39,7 @@ import java.util.stream.Stream;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Slf4j
 public class ThongKeServiceImpl implements ThongKeService {
+    private final DonViRepo donViRepo;
     private final CtDangCtRepo ctDangCtRepo;
     TaiKhoanService taiKhoanService;
 
@@ -49,11 +54,32 @@ public class ThongKeServiceImpl implements ThongKeService {
         LocalDateTime end = ngayBaoCao.atTime(23,59,59);
 
         String maDonVi=taikhoan.getDonVi().getCapDonVi()== CapDonVi.SU_DOAN||taikhoan.getDonVi().getCapDonVi()== CapDonVi.PHONG?"GS003":taikhoan.getDonVi().getMaDonVi();
+        DonBaoCaoEntity donBaoCaoCH=donBaoCaoRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(maDonVi,start,end,LoaiDonBaoCao.DON_VI)
+                .orElseThrow(()->new AppException(ErrorCode.DONBAOCAO_NOT_FOUND));
 
+        // src/main/java/org/example/quanlysu5/Service/Impl/ThongKeServiceImpl.java
         List<DonBaoCaoEntity> reports = Stream.concat(
-                donBaoCaoRepo.findAllCap2ByThoiGian(maDonVi, start, end,LoaiDonBaoCao.TONG_HOP).stream(),
-                donBaoCaoRepo.findAllCap2ByThoiGian(maDonVi, start, end,LoaiDonBaoCao.DON_VI).stream()
-        ).toList();
+                        donBaoCaoRepo.findAllCap2ByThoiGian(
+                                maDonVi,
+                                start,
+                                end,
+                                LoaiDonBaoCao.TONG_HOP
+                        ).stream(),
+
+                        donBaoCaoRepo.findAllCap2ByThoiGian(
+                                maDonVi,
+                                start,
+                                end,
+                                LoaiDonBaoCao.DON_VI
+                        ).stream()
+                )
+                .filter(rp ->
+                        !(rp.getDonVi().getCapDonVi() == CapDonVi.TRUNG_DOAN
+                                && rp.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI)
+                )
+                .collect(Collectors.toList());
+
+        reports.add(donBaoCaoCH);
         // ======================
         // Tổng hợp quân số
         // ======================
@@ -81,6 +107,21 @@ public class ThongKeServiceImpl implements ThongKeService {
         // ======================
         // Danh sách đơn vị
         // ======================
+//        List<String> thongTinVang = reports.stream()
+//                .filter(rp ->
+//                        !(rp.getDonVi().getCapDonVi() == CapDonVi.TRUNG_DOAN
+//                                && rp.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI)
+//                )
+//                .map(DonBaoCaoEntity::getThongTinVang)
+//                .collect(Collectors.toList());
+//
+//        List<String> chiTietVang = reports.stream()
+//                .filter(rp ->
+//                        !(rp.getDonVi().getCapDonVi() == CapDonVi.TRUNG_DOAN
+//                                && rp.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI)
+//                )
+//                .map(DonBaoCaoEntity::getChiTietVang)
+//                .collect(Collectors.toList());
 
         List<ThongKeDonViResponse> danhSachDonVi =
                 reports.stream()
@@ -214,6 +255,8 @@ public class ThongKeServiceImpl implements ThongKeService {
                 .tongQuanSo(tongQuanSo)
                 .tongHienDien(tongHienDien)
                 .tongVang(tongVang)
+                .thongTinVang(null)
+                .chiTietVang(null)
 
                 .tyLeHienDien(
                         Math.round(tyLeHienDien * 10) / 10.0
@@ -351,5 +394,9 @@ public class ThongKeServiceImpl implements ThongKeService {
                         Math.round(phanTram * 10) / 10.0
                 )
                 .build();
+    }
+    private boolean laDonViConDonViCap2(DonBaoCaoEntity rp) {
+        return rp.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI
+                && donViRepo.existsByDonViCha_MaDonVi(rp.getDonVi().getMaDonVi());
     }
 }

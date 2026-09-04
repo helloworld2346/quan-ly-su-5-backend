@@ -2,6 +2,7 @@ package org.example.quanlysu5.Service.Impl;
 
 
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
+import org.example.quanlysu5.Dto.Response.DonVi.QuanSoBienCheResponse;
 import org.example.quanlysu5.Enum.CapDonVi;
 import org.example.quanlysu5.Enum.DoiTuongNhatKy;
 import org.example.quanlysu5.Enum.HanhDongNhatKy;
@@ -9,8 +10,6 @@ import org.example.quanlysu5.Enum.TrangThaiNhatKy;
 import org.example.quanlysu5.Form.DonviForm;
 import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.DonViMapper;
-import org.example.quanlysu5.Module.NhatKyEntity;
-import org.example.quanlysu5.Module.TaikhoanEntity;
 import org.example.quanlysu5.Repo.TaiKhoanRepo;
 import org.example.quanlysu5.Service.Impl.Specification.DonViSpecification;
 import org.example.quanlysu5.Service.NhatKyService;
@@ -56,7 +55,7 @@ public class DonViServiceImpl implements DonViService {
     @Override
     public List<DonViResponse> toUnitsList() {
         Specification<DonViEntity> specification = Specification.where(DonViSpecification.sortTheoCap()) ;
-        return  DonViRepo.findAll(specification).stream()
+        return  DonViRepo.findAll(specification).stream().filter((donViEntity -> !donViEntity.getIsDeleted()))
                 .map(donViMapper::toResponse).collect(Collectors.toList());
     }
 
@@ -108,7 +107,7 @@ public class DonViServiceImpl implements DonViService {
     }@Override
     public DonViEntity getByKyHieuDonVi(String kyHieuDonVi) {
 
-        return DonViRepo.findByKyhieuDonvi(kyHieuDonVi)
+        return DonViRepo.findByKyhieuDonviAndIsDeleted(kyHieuDonVi,true)
                 .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
     }
 
@@ -133,6 +132,57 @@ public class DonViServiceImpl implements DonViService {
     @Override
     public DonViEntity getById(String id) {
         return DonViRepo.findById(id).orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public QuanSoBienCheResponse tinhQuanSoBienChe(String maDonVi) {
+        DonViEntity donVi = getById(maDonVi);
+
+        // Đệ quy cộng dồn từ các đơn vị con (leaf thì lấy quân số của chính nó)
+        int[] tong = congDonQuanSo(donVi);
+
+        return QuanSoBienCheResponse.builder()
+                .maDonVi(donVi.getMaDonVi())
+                .tenDonvi(donVi.getTenDonvi())
+                .quanSoTong(tong[0])
+                .quanSoHsqBs(tong[1])
+                .quanSoSiQuan(tong[2])
+                .quanSoQncn(tong[3])
+                .build();
+    }
+
+    // Trả về mảng [quanSoTong, quanSoHsqBs, quanSoSiQuan, quanSoQncn]
+    private int[] congDonQuanSo(DonViEntity donVi) {
+        List<DonViEntity> donViCon = donVi.getDonViCon();
+
+        // Không có con -> lấy quân số biên chế của chính đơn vị này
+        if (donViCon == null || donViCon.isEmpty()) {
+            return new int[]{
+                    nz(donVi.getQuanSoTong()),
+                    nz(donVi.getQuanSoHsqBs()),
+                    nz(donVi.getQuanSoSiQuan()),
+                    nz(donVi.getQuanSoQncn())
+            };
+        }
+
+        // Có con -> cộng dồn quân số của tất cả các con (đệ quy)
+        int[] tong = new int[4];
+        for (DonViEntity con : donViCon) {
+            // Bỏ qua đơn vị đã xóa mềm nếu cần
+            if (Boolean.TRUE.equals(con.getIsDeleted())) {
+                continue;
+            }
+            int[] tongCon = congDonQuanSo(con);
+            for (int i = 0; i < 4; i++) {
+                tong[i] += tongCon[i];
+            }
+        }
+        return tong;
+    }
+
+    private int nz(Integer value) {
+        return value == null ? 0 : value;
     }
 
 }

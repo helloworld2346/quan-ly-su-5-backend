@@ -89,6 +89,7 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
         DonViEntity donViEntity = donViService.getById(taiKhoanRequest.getDonVi());
         VaiTroEntity vaiTroEntity = vaiTroService.getRoleById(taiKhoanRequest.getVaiTro());
         taikhoanEntity.setMatKhau(Mk);
+        taikhoanEntity.setKhoa(false);
         taikhoanEntity.setDonVi(donViEntity);
         taikhoanEntity.setVaiTro(vaiTroEntity);
         taikhoanEntity.setIsDeleted(false);

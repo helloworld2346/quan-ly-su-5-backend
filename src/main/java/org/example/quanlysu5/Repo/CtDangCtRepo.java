@@ -53,6 +53,7 @@ public interface CtDangCtRepo extends JpaRepository<CtDangCtEntity,String> {
 """, nativeQuery = true)
     List<CtDangCtEntity> findAllCap2ByThoiGian(
             @Param("maDonViCha") String maDonViCha,
+
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
                         @Param("loaiBaoCao") LoaiDonBaoCao loaiBaoCao

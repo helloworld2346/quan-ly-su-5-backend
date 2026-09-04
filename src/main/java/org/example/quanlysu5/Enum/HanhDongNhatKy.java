@@ -10,5 +10,5 @@ public enum HanhDongNhatKy {
     REJECT,
     LOCK,
     UNLOCK,
-    UPDATE_FUNCTION
+            UPDATE_FUNCTION
 }

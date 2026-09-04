@@ -39,7 +39,16 @@ springdoc:
 
     swagger-ui:
         path: /swagger-ui.html
-
+backup:
+    # thư mục lưu file .sql
+    dir: ./backups
+            # tên/đường dẫn tới mysqldump (nếu chưa có trong PATH thì ghi full path, vd: C:/xampp/mysql/bin/mysqldump.exe)
+    mysqldump-path: "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe"
+    database: quanlysu5
+    username: root
+    password: root
+    host: localhost
+    port: 3306
 
 jwt:
     valid-duration: 3600

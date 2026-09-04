@@ -92,6 +92,7 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                 : LoaiDonBaoCao.DON_VI;
         // Chỉ đơn vị cấp Trung đoàn mới được tạo báo cáo tổng hợp
         if (loai == LoaiDonBaoCao.TONG_HOP
+                && donViEntity.getCapDonVi() != CapDonVi.SU_DOAN
                 && donViEntity.getCapDonVi() != CapDonVi.TRUNG_DOAN
                 && donViEntity.getCapDonVi() != CapDonVi.TIEU_DOAN
                 && (donViEntity.getCapDonVi() != CapDonVi.BAN&&donViEntity.getKyhieuDonvi()!="BCT")
@@ -122,7 +123,11 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     public CtDangCtResponse update(CtDangCtForm update, String idCtDangCt) {
         CtDangCtEntity ctDangCtEntity=getById(idCtDangCt);
         ctDangCtMapper.update(ctDangCtEntity,update);
-        ctDangCtEntity.setStatus(Status.Nháp);
+        if (!ctDangCtEntity.getStatus().equals(Status.Chờ_Duyệt)) {
+            ctDangCtEntity.setStatus(Status.Nháp);
+        }else{
+            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
+        }
         ctDangCtRepo.save(ctDangCtEntity);
         nhatKyService.createNhatKy(NhatKyRequest.builder()
                 .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
@@ -279,20 +284,17 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                 .noiDung("Đơn vị " + ctDangCtEntity.getDonVi().getTenDonvi() + " đã nộp báo cao Công tác đảng, Chính trị")
                 .tieuDe("Báo cáo đã nộp")
                 .build();
-        DonViEntity pct=donViService.getByKyHieuDonVi("pct");
-        DonViEntity tb_f5=donViService.getByKyHieuDonVi("CH/f");
         DonViEntity donVi = ctDangCtEntity.getDonVi();
         DonViEntity donViCha = donVi.getDonViCha();
 
         if ((donViCha != null && "GS003".equals(donViCha.getMaDonVi()))
                 || "GS003".equals(donVi.getMaDonVi())) {
-
-            log.warn("hehehehee");
-
+            DonViEntity pct   = donViService.getByKyHieuDonVi("pct");
+            DonViEntity tb_f5 = donViService.getByKyHieuDonVi("CH/f");
             myWebSocketHandler.sendToDonVi(pct.getMaDonVi(), jsonMessage, thongBaoRequest);
             myWebSocketHandler.sendToDonVi(tb_f5.getMaDonVi(), jsonMessage, thongBaoRequest);
         }
-        myWebSocketHandler.sendToDonVi(ctDangCtEntity.getDonVi().getMaDonVi(), jsonMessage, thongBaoRequest);
+        myWebSocketHandler.sendToDonVi(donVi.getMaDonVi(), jsonMessage, thongBaoRequest);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 

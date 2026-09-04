@@ -30,6 +30,8 @@ public class ThongKeResponse {
      DonViTieuBieuResponse donViTieuBieu;
 
      List<ThongKeDonViResponse> danhSachDonVi;
+     List<String> thongTinVang;
+     List<String> chiTietVang;
 
 }
 //{

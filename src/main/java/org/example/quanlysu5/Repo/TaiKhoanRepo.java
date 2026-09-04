@@ -11,7 +11,7 @@ import java.util.List;
 
 @Repository
 public interface TaiKhoanRepo extends JpaRepository<TaikhoanEntity,String> , JpaSpecificationExecutor<TaikhoanEntity> {
-    Optional<TaikhoanEntity> findByTenDangNhapIgnoreCase(String tenTaiKhoan);
+    Optional<TaikhoanEntity> findByTenDangNhapIgnoreCaseAndIsDeleted(String tenTaiKhoan, boolean isDeleted);
     Optional<TaikhoanEntity> findByTenDangNhapAndMatKhau(String tenDangNhap,String matKhau);
 
     List<TaikhoanEntity> findByIsDeletedFalse();

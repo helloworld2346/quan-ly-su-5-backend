@@ -1,5 +1,5 @@
 package org.example.quanlysu5.Enum;
 
 public enum Status {
-    Chờ_Duyệt,Đã_Duyệt,Từ_Chối,Thu_Hồi,Nháp
+    Chờ_Duyệt,Đã_Duyệt,Từ_Chối,Thu_Hồi,Nháp,Cần_Cập_Nhật
 }
