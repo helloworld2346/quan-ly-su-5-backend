@@ -40,15 +40,17 @@ springdoc:
     swagger-ui:
         path: /swagger-ui.html
 backup:
-    # thư mục lưu file .sql
-    dir: ./backups
-            # tên/đường dẫn tới mysqldump (nếu chưa có trong PATH thì ghi full path, vd: C:/xampp/mysql/bin/mysqldump.exe)
-    mysqldump-path: "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe"
-    database: quanlysu5
-    username: root
-    password: root
-    host: localhost
-    port: 3306
+  dir: ./backups
+  schema-dir: ./backups/schema      # file cấu trúc DB
+  data-dir: ./backups/data          # file data tuần/tháng
+  mysqldump-path: "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe"
+  database: quanlysu5
+  username: root
+  password: root
+  host: localhost
+  port: 3306
+  # Bảng dữ liệu nghiệp vụ (sinh ra hằng ngày) — sẽ backup theo tuần/tháng
+  data-tables: don_bao_cao_entity,nhiem_vu_ngay_entity,ct_dang_ct_entity,ca_truc_entity,nhat_ky_entity,thong_bao_entity
 
 jwt:
     valid-duration: 3600

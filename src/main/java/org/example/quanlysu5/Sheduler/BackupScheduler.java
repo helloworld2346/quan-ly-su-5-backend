@@ -12,7 +12,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
@@ -40,14 +43,34 @@ public class BackupScheduler {
     @Value("${backup.keep:4}")
     private int keep;
 
-    // Giây Phút Giờ Ngày Tháng Thứ  -> 02:00 ngày 1 của tháng 1,4,7,10 (mỗi 3 tháng)
-    @Scheduled(cron = "0 0 2 1 1,4,7,10 *", zone = "Asia/Ho_Chi_Minh")
-    public void scheduledBackup() {
+    // Tối Chủ Nhật 22:00 hằng tuần: backup schema + data của tuần vừa qua (Thứ 2 -> CN)
+    //@Scheduled(cron = "0 * * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "0 0 22 ? * SUN", zone = "Asia/Ho_Chi_Minh")
+    public void backupTuan() {
         try {
-            String path = backup();
-            log.info("Backup DB định kỳ thành công: {}", path);
+            backupService.backupSchema();   // luôn refresh file cấu trúc DB
+
+            LocalDate cn = LocalDate.now();                 // hôm nay là CN
+            LocalDate thuHai = cn.with(DayOfWeek.MONDAY);   // thứ 2 cùng tuần
+            LocalDate to = cn.plusDays(1);                  // hết CN (exclusive)
+            String label = "tuan_" + thuHai;               // data_tuan_YYYY-MM-DD.sql
+            backupService.backupDataRange(thuHai, to, label);
+            log.info("Backup tuần {} thành công", label);
         } catch (Exception e) {
-            log.error("Backup DB định kỳ thất bại: {}", e.getMessage(), e);
+            log.error("Backup tuần thất bại: {}", e.getMessage(), e);
+        }
+    }
+
+    // 03:00 ngày 1 hằng tháng: gộp data tháng trước thành 1 file, xóa 4 file tuần
+   // @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Ho_Chi_Minh")
+   @Scheduled(cron = "0 0 3 1 * *", zone = "Asia/Ho_Chi_Minh")
+    public void gopThang() {
+        try {
+            YearMonth thangTruoc = YearMonth.now().minusMonths(1);
+            backupService.backupMonthAndCleanup(thangTruoc);
+            log.info("Gộp data tháng {} thành công", thangTruoc);
+        } catch (Exception e) {
+            log.error("Gộp data tháng thất bại: {}", e.getMessage(), e);
         }
     }
 
