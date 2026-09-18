@@ -72,13 +72,13 @@ public class AuthenticationService {
 
         return IntrospectResponse.builder().valid(isValid).build();
     }
-    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.LOGIN)
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         var account = taiKhoanRepo
                 .findByTenDangNhapIgnoreCaseAndIsDeleted(request.getUserName(),false)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
         log.warn(account.getTenTaiKhoan());
+
 
         boolean authenticated = passwordEncoder.matches(request.getPassword(), account.getMatKhau());
 
@@ -89,6 +89,14 @@ public class AuthenticationService {
         }
 
         var token = generateToken(account, VALID_DURATION);
+        nhatKyService.createNhatKy(NhatKyRequest.builder()
+                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
+                .hanhDong(HanhDongNhatKy.LOGIN)
+                .doiTuongId(account.getIdTaiKhoan())
+                .taiKhoan(account.getIdTaiKhoan())
+                .trangThai(TrangThaiNhatKy.THANH_CONG)
+                .moTa("Tài khoản " + account.getTenTaiKhoan() + "đã đăng nhập vào hệ thống")
+                .build());
 
         log.info(account.toString());
 
