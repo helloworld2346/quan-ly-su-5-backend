@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.ChucVuRequest;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.ChucVuResponse;
@@ -50,30 +51,17 @@ public class ChucVuServiceImpl implements ChucVuService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CHUC_VU, hanhDong = HanhDongNhatKy.CREATE)
     public ChucVuResponse createChucVu(ChucVuRequest request) {
         ChucVuEntity chucVuEntity=chucVuMapper.toEntity(request);
         String tenChucVu=request.getTenChucVu().toLowerCase();
         if(chucVuRepo.findByTenChucVu(tenChucVu)==null){
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.CHUC_VU)
-                    .hanhDong(HanhDongNhatKy.CREATE)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " tạo thông tin chức vụ thất bại do "+ErrorCode.CHUCVU_IS_EXIST)
-                    .build());
             throw new AppException(ErrorCode.CHUCVU_IS_EXIST);
         }
         chucVuEntity.setTenChucVu(tenChucVu);
         chucVuEntity.setIsDeleted(false);
         chucVuEntity.setCreatedAt(LocalDateTime.now());
         chucVuRepo.save(chucVuEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CHUC_VU)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " tạo thông tin chức vụ mới"+chucVuEntity.getTenChucVu())
-                .build());
         return chucVuMapper.toResponse(chucVuEntity);
     }
 }

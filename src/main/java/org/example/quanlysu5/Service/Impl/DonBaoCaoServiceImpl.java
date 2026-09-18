@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Config.MyWebSocketHandler;
 import org.example.quanlysu5.Dto.Request.*;
 import org.example.quanlysu5.Dto.Response.DonBaoCao.DonBaoCaoResponse;
@@ -61,6 +62,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.CREATE)
     public DonBaoCaoResponse createDonBaoCaoQuanSoNgay(DonBaoCaoRequest request, String idNguoiTao) {
 
         DonViEntity donViEntity = donViService.getById(request.getDonVi());
@@ -99,14 +101,6 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
         DonBaoCaoEntity.setDonVi(donViEntity);
         DonBaoCaoEntity.setChuKySo(request.getChuKySo());
         DonBaoCaoEntity = DonBaoCaoRepo.save(DonBaoCaoEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(DonBaoCaoEntity.getIdDonBaoCao())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "Tạo thông tin đơn báo cáo mới ")
-                .build());
         return DonBaoCaoMapper.toResponse(DonBaoCaoEntity);
     }
     @Override
@@ -192,6 +186,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
 
     @Transactional
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.APPROVE)
     public DonBaoCaoResponse updateStatusApprove(String idDonBaoCao) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
         DonViEntity donVi = donBaoCaoEntity.getDonVi();
@@ -219,15 +214,6 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
         // Đơn vị cấp cao nhất (GS003) không có cha -> gửi cho chính nó
         String maThongBao = (donViCha != null) ? donViCha.getMaDonVi() : donVi.getMaDonVi();
 
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                .hanhDong(HanhDongNhatKy.APPROVE)
-                .doiTuongId(donBaoCaoEntity.getIdDonBaoCao())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername()
-                        + " Cập nhập thông tin đơn báo cáo thành " + Status.Đã_Duyệt)
-                .build());
 
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo đã được duyệt\",\"message\":\"Đơn vị %s đã nộp và được duyệt báo cáo thành công\",\"type\":\"SUCCESS\"}",
@@ -264,6 +250,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse updateStatusWaitingApprove(String idDonBaoCao) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
         DonViEntity donViCha = donBaoCaoEntity.getDonVi().getDonViCha();
@@ -271,24 +258,8 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
         LocalDateTime start = donBaoCaoEntity.getThoiGianBaoCao().toLocalDate().atStartOfDay();
         LocalDateTime end   = donBaoCaoEntity.getThoiGianBaoCao().toLocalDate().atTime(23, 59, 59);
         if (donBaoCaoEntity.getLoaiDonBaoCao()==LoaiDonBaoCao.TONG_HOP) {
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                    .hanhDong(HanhDongNhatKy.UPDATE)
-                    .doiTuongId(donBaoCaoEntity.getIdDonBaoCao())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập thông tin đơn báo cáo thành "+Status.Chờ_Duyệt)
-                    .build());
             donBaoCaoEntity.setStatus(Status.Chờ_Duyệt);
         } else {
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                    .hanhDong(HanhDongNhatKy.APPROVE)
-                    .doiTuongId(donBaoCaoEntity.getIdDonBaoCao())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập thông tin đơn báo cáo thành "+Status.Đã_Duyệt)
-                    .build());
             if (donBaoCaoEntity.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI
                     && donViCha != null
                     && DonBaoCaoRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
@@ -315,19 +286,12 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse updateStatusWaitingDraf(String idDonBaoCao) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
         donBaoCaoEntity.setStatus(Status.Nháp);
         donBaoCaoEntity.setUpdatedAt(LocalDateTime.now());
         DonBaoCaoRepo.save(donBaoCaoEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(donBaoCaoEntity.getIdDonBaoCao())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập thông tin đơn báo cáo thành "+Status.Nháp)
-                .build());
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo đã bị thu hồi\",\"message\":\"Báo cáo của đơn vị %s đã được thu hồi và không còn chờ phê duyệt\",\"type\":\"WARNING\"}",
                 donBaoCaoEntity.getDonVi().getTenDonvi()
@@ -348,6 +312,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.REJECT)
     public DonBaoCaoResponse updateStatusRefuse(String idDonBaoCao, GhiChuRequest ghiChuRequest) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
         donBaoCaoEntity.setGhiChu(ghiChuRequest.getGhiChu());
@@ -359,14 +324,6 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
                 "GS003".equals(donVi.getMaDonVi())
                         ? donVi.getMaDonVi()
                         : donVi.getDonViCha().getMaDonVi();
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                .hanhDong(HanhDongNhatKy.REJECT)
-                .doiTuongId(donBaoCaoEntity.getIdDonBaoCao())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập thông tin đơn báo cáo thành "+Status.Từ_Chối)
-                .build());
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo bị từ chối\",\"message\":\"Báo cáo của đơn vị %s đã bị từ chối. Vui lòng kiểm tra ghi chú và chỉnh sửa.\",\"type\":\"WARNING\"}",
                 donBaoCaoEntity.getDonVi().getTenDonvi()
@@ -396,6 +353,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
 
     @Transactional
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse updateDonBaoCao(String idDonBaoCao, DonBaoCaoForm update) {
         DonBaoCaoEntity donBaoCao = DonBaoCaoRepo.findById(idDonBaoCao)
                 .orElseThrow(() -> {
@@ -419,40 +377,15 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
         donBaoCao.setUpdatedAt(LocalDateTime.now());
         DonBaoCaoRepo.save(donBaoCao);
 
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(donBaoCao.getIdDonBaoCao())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername()
-                        + " cập nhật đơn báo cáo thành " + donBaoCao.getStatus())
-                .build());
-
         return DonBaoCaoMapper.toResponse(donBaoCao);
     }
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteDonBaoCao(String idDonBaoCao) {
         DonBaoCaoEntity DonBaoCao = DonBaoCaoRepo.findById(idDonBaoCao)
                 .orElseThrow(() -> {
-                    nhatKyService.createNhatKy(NhatKyRequest.builder()
-                            .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                            .hanhDong(HanhDongNhatKy.UPDATE)
-                            .doiTuongId(idDonBaoCao)
-                            .taiKhoan(SecurityUtils.getClaim("sub"))
-                            .trangThai(TrangThaiNhatKy.THAT_BAI)
-                            .moTa("Tài khoản " + SecurityUtils.getUsername() + " không cập nhập thông tin đơn báo cáo do "+ErrorCode.DONBAOCAO_NOT_FOUND)
-                            .build());
                     return new AppException(ErrorCode.DONBAOCAO_NOT_FOUND);
                 });
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                .hanhDong(HanhDongNhatKy.DELETE)
-                .doiTuongId(idDonBaoCao)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "xóa thông tin đơn báo cáo")
-                .build());
         DonBaoCaoRepo.deleteById(idDonBaoCao);
     }
     @Transactional
@@ -556,6 +489,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
 
     @Transactional
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse returnReportToDraft(
             String maDonVi,
             LocalDate ngayBaoCao,
@@ -604,17 +538,6 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
         report.setUpdatedAt(LocalDateTime.now());
         DonBaoCaoRepo.save(report);
 
-        nhatKyService.createNhatKy(
-                NhatKyRequest.builder()
-                        .doiTuong(DoiTuongNhatKy.BAO_CAO)
-                        .hanhDong(HanhDongNhatKy.UPDATE)
-                        .doiTuongId(report.getIdDonBaoCao())
-                        .taiKhoan(SecurityUtils.getClaim("sub"))
-                        .trangThai(TrangThaiNhatKy.THANH_CONG)
-                        .moTa("Báo cáo đơn vị " + report.getDonVi().getTenDonvi()
-                                + " bị trả về Nháp. Lý do: " + lyDo)
-                        .build()
-        );
         return DonBaoCaoMapper.toResponse(report);
     }
     @Transactional()

@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.LyDoVangRequest;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.LyDoVangResponse;
@@ -50,19 +51,12 @@ public class LyDoVangServiceImpl implements LyDoVangService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.LY_DO_VANG, hanhDong = HanhDongNhatKy.CREATE)
     public LyDoVangResponse createLyDoVang(LyDoVangRequest request) {
         LyDoVangEntity LyDoVangEntity=LyDoVangMapper.toEntity(request);
         LyDoVangEntity.setIsDeleted(false);
         LyDoVangEntity.setCreatedAt(LocalDateTime.now());
         LyDoVangRepo.save(LyDoVangEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.LY_DO_VANG)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(LyDoVangEntity.getIdLyDoVang())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin lý do vắng ")
-                .build());
         return LyDoVangMapper.toResponse(LyDoVangEntity);
     }
 }

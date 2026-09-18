@@ -1,6 +1,7 @@
 package org.example.quanlysu5.Service.Impl;
 
 
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.DonVi.QuanSoBienCheResponse;
 import org.example.quanlysu5.Enum.CapDonVi;
@@ -60,6 +61,7 @@ public class DonViServiceImpl implements DonViService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.DON_VI, hanhDong = HanhDongNhatKy.CREATE)
     @Transactional
     public DonViResponse createDonVi(DonviRequest request) {
 
@@ -70,13 +72,6 @@ public class DonViServiceImpl implements DonViService {
             DonViEntity donViCha = DonViRepo.findById(request.getDonViCha())
                     .orElseThrow(() ->
                     {
-                        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                                .doiTuong(DoiTuongNhatKy.DON_VI)
-                                .hanhDong(HanhDongNhatKy.CREATE)
-                                .taiKhoan(SecurityUtils.getClaim("sub"))
-                                .trangThai(TrangThaiNhatKy.THAT_BAI)
-                                .moTa("Tài khoản " + SecurityUtils.getUsername() + "không tạo thông tin đơn vị mới do "+ErrorCode.DONVI_NOT_FOUND)
-                                .build());
                         return new AppException(ErrorCode.DONVI_NOT_FOUND);
                     });
 
@@ -95,14 +90,6 @@ public class DonViServiceImpl implements DonViService {
         donVi.setIsDeleted(false);
 
         DonViEntity saved = DonViRepo.save(donVi);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.DON_VI)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(saved.getMaDonVi())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin đơn vị mới "+donVi.getTenDonvi())
-                .build());
         return donViMapper.toResponse(saved);
     }@Override
     public DonViEntity getByKyHieuDonVi(String kyHieuDonVi) {
@@ -112,20 +99,13 @@ public class DonViServiceImpl implements DonViService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.DON_VI, hanhDong = HanhDongNhatKy.UPDATE)
     public DonViResponse updateDonVi(String idDonVi, DonviForm update) {
         DonViEntity donVi=getById(idDonVi);
         donViMapper.update(donVi,update);
         donVi.setUpdatedAt(LocalDateTime.now());
         donVi.setKyhieuDonvi(update.getKyhieuDonvi());
         DonViRepo.save(donVi);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.DON_VI)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(idDonVi)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin đơn vị mới "+donVi.getTenDonvi())
-                .build());
         return donViMapper.toResponse(donVi);
     }
 

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.*;
 import org.example.quanlysu5.Dto.Response.AuthenticationResponse;
 import org.example.quanlysu5.Dto.Response.IntrospectResponse;
@@ -71,7 +72,7 @@ public class AuthenticationService {
 
         return IntrospectResponse.builder().valid(isValid).build();
     }
-
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.LOGIN)
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         var account = taiKhoanRepo
@@ -88,18 +89,12 @@ public class AuthenticationService {
         }
 
         var token = generateToken(account, VALID_DURATION);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.LOGIN)
-                .taiKhoan(account.getIdTaiKhoan())
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + account.getTenTaiKhoan() + " đăng nhập hệ thống")
-                .build());
+
         log.info(account.toString());
 
         return AuthenticationResponse.builder().token(token).build();
     }
-
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.LOGOUT)
     public void logout(LogoutRequest request) throws ParseException, JOSEException {
         try {
             var signToken = verifyToken(request.token(), true);
@@ -111,13 +106,7 @@ public class AuthenticationService {
                     InvalidateTokenEntity.builder().id(jit).expiryTime(expiryTime).build();
 
             invalidateTokenRepo.save(invalidatedToken);
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                    .hanhDong(HanhDongNhatKy.LOGOUT)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " Đăng xuất hệ thống")
-                    .build());
+
         } catch (AppException exception){
             log.info("Token already expired");
         }
@@ -236,6 +225,7 @@ public class AuthenticationService {
 //
 //        return AuthenticationResponse.builder().token(token).build();
 //    }
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.UPDATE)
     public void changePassword(NewPasswordRequest request) {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
@@ -247,24 +237,12 @@ public class AuthenticationService {
 
         TaikhoanEntity user = taiKhoanRepo.findById(scope)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Đổi mật khẩu của tài khoản "+user.getTenTaiKhoan())
-                .build());
+
         if(passwordEncoder.matches(
                 request.getMatKhau(),
                 user.getMatKhau()
         )||passwordEncoder.matches(request.getMatKhauCu(),user.getMatKhau())) {
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                    .hanhDong(HanhDongNhatKy.UPDATE)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " Đổi mật khẩu không thành công do "+ErrorCode.PASSWORD_INVALID.getMessage())
-                    .build());
+
             throw new AppException(ErrorCode.PASSWORD_INVALID);
         }
 

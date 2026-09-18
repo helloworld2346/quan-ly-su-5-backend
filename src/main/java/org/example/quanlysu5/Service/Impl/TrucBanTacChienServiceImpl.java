@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Request.TrucBanTacChienRequest;
 import org.example.quanlysu5.Dto.Response.TrucBanTacChien.TrucBanTacChienResponse;
@@ -63,58 +64,30 @@ public class TrucBanTacChienServiceImpl implements TrucBanTacChienService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN, hanhDong = HanhDongNhatKy.CREATE)
     public TrucBanTacChienResponse createNguoiTruc(TrucBanTacChienRequest trucBanTacChienRequest) {
         TrucBanTacChienEntity trucBanTacChien=trucBanTacChienMapper.toEntity(trucBanTacChienRequest);
         trucBanTacChien.setIsDeleted(false);
         trucBanTacChien.setCreatedAt(LocalDateTime.now());
         if(trucBanTacChienRepo.findBySodienthoaiAndTenNguoitrucAndIsDeleted(trucBanTacChien.getSodienthoai(),trucBanTacChien.getTenNguoitruc(),false)==null){
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN)
-                    .hanhDong(HanhDongNhatKy.CREATE)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + "không cập nhập thông tin trực ban tác chiến do "+ErrorCode.TRUCBANTACCHIEN_IS_EXIST)
-                    .build());
+
             throw new AppException(ErrorCode.TRUCBANTACCHIEN_IS_EXIST);
         }
         trucBanTacChienRepo.save(trucBanTacChien);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(trucBanTacChien.getIdNguoitruc())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "cập nhập thông tin trực ban tác chiến "+trucBanTacChien.getTenNguoitruc())
-                .build());
         return trucBanTacChienMapper.toResponse(trucBanTacChien);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN, hanhDong = HanhDongNhatKy.UPDATE)
     public TrucBanTacChienResponse updateNguoiTruc(String idNguoiTruc, TrucBanTacChienForm update) {
 
         if(trucBanTacChienRepo.findBySodienthoaiAndTenNguoitrucAndIsDeleted(update.getSodienthoai(),update.getTenNguoitruc(),false)!=null){
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN)
-                    .hanhDong(HanhDongNhatKy.UPDATE)
-                    .doiTuongId(idNguoiTruc)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + "không cập nhập thông tin trực ban tác chiến do "+ErrorCode.TRUCBANTACCHIEN_IS_EXIST)
-                    .build());
             throw new AppException(ErrorCode.TRUCBANTACCHIEN_IS_EXIST);
         }
         TrucBanTacChienEntity trucBanTacChien=trucBanTacChienRepo.findById(idNguoiTruc)
                 .orElseThrow(()->new AppException(ErrorCode.TRUCBANTACCHIEN_NOT_FOUND));
         trucBanTacChienMapper.update(trucBanTacChien,update);
         trucBanTacChienRepo.save(trucBanTacChien);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(idNguoiTruc)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "cập nhập thông tin trực ban tác chiến "+trucBanTacChien.getTenNguoitruc())
-                .build());
         return trucBanTacChienMapper.toResponse(trucBanTacChien);
     }
 
@@ -140,28 +113,13 @@ public class TrucBanTacChienServiceImpl implements TrucBanTacChienService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteNguoiTruc(String idNguoiTruc) {
         TrucBanTacChienEntity trucBanTacChien=trucBanTacChienRepo.findById(idNguoiTruc)
                 .orElseThrow(()->{
-                    nhatKyService.createNhatKy(NhatKyRequest.builder()
-                            .doiTuong(DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN)
-                            .hanhDong(HanhDongNhatKy.DELETE)
-                            .doiTuongId(idNguoiTruc)
-                            .taiKhoan(SecurityUtils.getClaim("sub"))
-                            .trangThai(TrangThaiNhatKy.THAT_BAI)
-                            .moTa("Tài khoản " + SecurityUtils.getUsername() + "không xóa thông tin trực ban tác chiến do "+ErrorCode.TRUCBANTACCHIEN_NOT_FOUND)
-                            .build());
                    return new AppException(ErrorCode.TRUCBANTACCHIEN_NOT_FOUND);
                 });
         trucBanTacChien.setIsDeleted(true);
         trucBanTacChienRepo.save(trucBanTacChien);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN)
-                .hanhDong(HanhDongNhatKy.DELETE)
-                .doiTuongId(idNguoiTruc)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "xóa thông tin trực ban tác chiến "+trucBanTacChien.getTenNguoitruc())
-                .build());
     }
 }

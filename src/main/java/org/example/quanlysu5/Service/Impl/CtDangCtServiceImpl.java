@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Config.MyWebSocketHandler;
 import org.example.quanlysu5.Dto.Request.CtDangCtRequest;
 import org.example.quanlysu5.Dto.Request.GhiChuRequest;
@@ -82,6 +83,7 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.CREATE)
     public CtDangCtResponse create(CtDangCtRequest request,String idNguoiTao) {
         CtDangCtEntity ctDangCtEntity=ctDangCtMapper.toEntity(request);
         DonViEntity donViEntity=donViService.getById(request.getDonVi());
@@ -108,18 +110,11 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         ctDangCtEntity.setStatus(Status.Nháp);
         ctDangCtEntity.setIsDeleted(false);
         ctDangCtRepo.save(ctDangCtEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(ctDangCtEntity.getIdCongtac())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " tạo thông tin công tác đảng, chính trị mới")
-                .build());
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse update(CtDangCtForm update, String idCtDangCt) {
         CtDangCtEntity ctDangCtEntity=getById(idCtDangCt);
         ctDangCtMapper.update(ctDangCtEntity,update);
@@ -129,14 +124,6 @@ public class CtDangCtServiceImpl implements CtDangCtService {
             ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
         }
         ctDangCtRepo.save(ctDangCtEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(ctDangCtEntity.getIdCongtac())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập trạng thái công tác đảng, chính trị thành "+Status.Nháp.toString())
-                .build());
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
@@ -212,19 +199,12 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.APPROVE)
     public CtDangCtResponse updateStatusApprove(String id) {
         CtDangCtEntity ctDangCtEntity = getById(id);
         ctDangCtEntity.setStatus(Status.Đã_Duyệt);
         ctDangCtEntity.setUpdatedAt(LocalDateTime.now());
         ctDangCtRepo.save(ctDangCtEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                .hanhDong(HanhDongNhatKy.APPROVE)
-                .doiTuongId(ctDangCtEntity.getIdCongtac())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập trạng thái công tác đảng, chính trị thành "+Status.Đã_Duyệt.toString())
-                .build());
         String jsonMessageDonVi = String.format(
                 "{\"title\":\"Đã duyệt báo cáo\",\"message\":\"Báo cáo Công tác Đảng, Chính trị của đơn vị %s đã được phê duyệt và hoàn tất xử lý\",\"type\":\"SUCCESS\"}",
                 ctDangCtEntity.getDonVi().getTenDonvi()
@@ -247,30 +227,15 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse updateStatusWaitingApprove(String id) {
         CtDangCtEntity ctDangCtEntity=getById(id);
         if (ctDangCtEntity.getLoaiDonBaoCao() == LoaiDonBaoCao.TONG_HOP
                 && !"pct".equals(ctDangCtEntity.getDonVi().getKyhieuDonvi())
                 && !"BCT".equals(ctDangCtEntity.getDonVi().getKyhieuDonvi())
         ) {            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                    .hanhDong(HanhDongNhatKy.UPDATE)
-                    .doiTuongId(ctDangCtEntity.getIdCongtac())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập trạng thái công tác đảng, chính trị thành "+Status.Chờ_Duyệt.toString())
-                    .build());
         } else {
             ctDangCtEntity.setStatus(Status.Đã_Duyệt);
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                    .hanhDong(HanhDongNhatKy.APPROVE)
-                    .doiTuongId(ctDangCtEntity.getIdCongtac())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập trạng thái công tác đảng, chính trị thành "+Status.Đã_Duyệt.toString())
-                    .build());
         }
         ctDangCtEntity.setUpdatedAt(LocalDateTime.now());
         ctDangCtRepo.save(ctDangCtEntity);
@@ -299,18 +264,11 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse updateStatusWaitingDraf(String id) {
         CtDangCtEntity ctDangCtEntity = getById(id);
         ctDangCtEntity.setStatus(Status.Nháp);
         ctDangCtEntity.setUpdatedAt(LocalDateTime.now());
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(ctDangCtEntity.getIdCongtac())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập trạng thái công tác đảng, chính trị thành "+Status.Nháp.toString())
-                .build());
         ctDangCtRepo.save(ctDangCtEntity);
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo Công tác Đảng, Chính trị đã bị thu hồi\",\"message\":\"Báo cáo của đơn vị %s đã được thu hồi và không còn chờ phê duyệt\",\"type\":\"WARNING\"}",
@@ -332,19 +290,12 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.REJECT)
     public CtDangCtResponse updateStatusRefuse(String id, GhiChuRequest ghichu) {
         CtDangCtEntity ctDangCtEntity = getById(id);
         ctDangCtEntity.setGhiChu(ghichu.getGhiChu());
         ctDangCtEntity.setStatus(Status.Từ_Chối);
         ctDangCtEntity.setUpdatedAt(LocalDateTime.now());
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CT_DANG_CT)
-                .hanhDong(HanhDongNhatKy.REJECT)
-                .doiTuongId(ctDangCtEntity.getIdCongtac())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập trạng thái công tác đảng, chính trị thành "+Status.Từ_Chối.toString())
-                .build());
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo bị từ chối\",\"message\":\"Báo cáo của đơn vị %s đã bị từ chối. Vui lòng kiểm tra ghi chú và chỉnh sửa.\",\"type\":\"WARNING\"}",
                 ctDangCtEntity.getDonVi().getTenDonvi()

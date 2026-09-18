@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.AccessLevel;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.KhungGioBaoCaoRequest;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.KhungGioBaoCaoResponse;
@@ -61,6 +62,7 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.KHUNG_GIO, hanhDong = HanhDongNhatKy.CREATE)
     public KhungGioBaoCaoResponse createKhungGio(
             KhungGioBaoCaoRequest request) {
 
@@ -69,18 +71,12 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
 
         entity.setIsDeleted(false);
         khungGioBaoCaoRepo.save(entity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(entity.getIdKhunggio())
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin khung giờ ")
-                .build());
+
         return khungGioBaoCaoMapper.toResponse(entity);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.KHUNG_GIO, hanhDong = HanhDongNhatKy.CREATE)
     public KhungGioBaoCaoResponse createKhungGioBanChiHuy(
             KhungGioBaoCaoRequest request
     ) {
@@ -96,14 +92,6 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
             khungGioBaoCao.setKhunggioBatdau(request.getKhunggioBatdau());
             khungGioBaoCao.setKhunggioKetthuc(request.getKhunggioKetthuc());
             khungGioBaoCaoRepo.save(khungGioBaoCao);
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                    .hanhDong(HanhDongNhatKy.CREATE)
-                    .doiTuongId(khungGioBaoCao.getIdKhunggio())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin khung giờ ")
-                    .build());
             return khungGioBaoCaoMapper.toResponse(khungGioBaoCao);
         }
 
@@ -119,6 +107,7 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.KHUNG_GIO, hanhDong = HanhDongNhatKy.CREATE)
     public KhungGioBaoCaoResponse createKhungGioBanTacChien(KhungGioBaoCaoRequest request) {
         KhungGioBaoCaoEntity khungGioBaoCao =
                 khungGioBaoCaoRepo
@@ -131,14 +120,6 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
             khungGioBaoCao.setKhunggioBatdau(request.getKhunggioBatdau());
             khungGioBaoCao.setKhunggioKetthuc(request.getKhunggioKetthuc());
             khungGioBaoCaoRepo.save(khungGioBaoCao);
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                    .hanhDong(HanhDongNhatKy.CREATE)
-                    .doiTuongId(khungGioBaoCao.getIdKhunggio())
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THANH_CONG)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin khung giờ ")
-                    .build());
             return khungGioBaoCaoMapper.toResponse(khungGioBaoCao);
         }
 
@@ -163,6 +144,7 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.KHUNG_GIO, hanhDong = HanhDongNhatKy.CREATE)
     public KhungGioBaoCaoResponse createKhungGioBanNgay(KhungGioBaoCaoRequest request) {
         KhungGioBaoCaoEntity khungGioBaoCao =
                 khungGioBaoCaoRepo
@@ -190,14 +172,6 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
         khungGioBaoCaoRepo.save(entity);
         TaikhoanEntity taikhoan=taiKhoanRepo.findByTenDangNhapIgnoreCaseAndIsDeleted("admin",false)
                 .orElseThrow(()->new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(entity.getIdKhunggio())
-                .taiKhoan(taikhoan.getIdTaiKhoan())
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "tạo thông tin khung giờ ")
-                .build());
 
         return khungGioBaoCaoMapper.toResponse(entity);
     }
@@ -210,6 +184,7 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.KHUNG_GIO, hanhDong = HanhDongNhatKy.UPDATE)
     public KhungGioBaoCaoResponse updateKhungGio(
             String idKhunggio,
             KhungGioBaoCaoForm update) {
@@ -217,59 +192,28 @@ public class KhungGioBaoCaoServiceImpl implements KhungGioBaoCaoService {
         KhungGioBaoCaoEntity entity =
                 khungGioBaoCaoRepo.findById(idKhunggio)
                         .orElseThrow(() ->{
-                            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                                    .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                                    .hanhDong(HanhDongNhatKy.UPDATE)
-                                    .doiTuongId(idKhunggio)
-                                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                                    .moTa("Tài khoản " + SecurityUtils.getUsername() + "không cập nhập thông tin khung giờ do "+ErrorCode.KHUNGGIOBAOCAO_NOT_FOUND)
-                                    .build());
                                 return new AppException(ErrorCode.KHUNGGIOBAOCAO_NOT_FOUND);});
 
         khungGioBaoCaoMapper.update(entity, update);
 
         khungGioBaoCaoRepo.save(entity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(idKhunggio)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "cập nhập thông tin khung giờ ")
-                .build());
 
         return khungGioBaoCaoMapper.toResponse(entity);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.KHUNG_GIO, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteKhungGio(String idKhunggio) {
 
         KhungGioBaoCaoEntity entity =
                 khungGioBaoCaoRepo.findById(idKhunggio)
                         .orElseThrow(() ->
                         {
-                            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                                    .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                                    .hanhDong(HanhDongNhatKy.DELETE)
-                                    .doiTuongId(idKhunggio)
-                                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                                    .moTa("Tài khoản " + SecurityUtils.getUsername() + "xóa thông tin khung giờ thất bại do "+ErrorCode.KHUNGGIOBAOCAO_NOT_FOUND)
-                                    .build());
                                 return new AppException(ErrorCode.KHUNGGIOBAOCAO_NOT_FOUND);
                         });
 
         entity.setIsDeleted(true);
 
         khungGioBaoCaoRepo.save(entity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.KHUNG_GIO)
-                .hanhDong(HanhDongNhatKy.DELETE)
-                .doiTuongId(idKhunggio)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + "xóa thông tin khung giờ thành công ")
-                .build());
     }
 }

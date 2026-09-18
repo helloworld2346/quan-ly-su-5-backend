@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.CapBacRequest;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.CapBacResponse;
@@ -50,6 +51,7 @@ public class CapBacServiceImpl implements CapBacService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CAP_BAC, hanhDong = HanhDongNhatKy.CREATE)
     public CapBacResponse createCapBac(CapBacRequest request) {
         CapBacEntity CapBacEntity=CapBacMapper.toEntity(request);
         String tenCapbac=request.getTenCapBac().toLowerCase();
@@ -60,13 +62,6 @@ public class CapBacServiceImpl implements CapBacService {
         CapBacEntity.setIsDeleted(false);
         CapBacEntity.setCreatedAt(LocalDateTime.now());
         CapBacRepo.save(CapBacEntity);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CAP_BAC)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Tạo thông tin cấp bậc mới")
-                .build());
         return CapBacMapper.toResponse(CapBacEntity);
     }
 }

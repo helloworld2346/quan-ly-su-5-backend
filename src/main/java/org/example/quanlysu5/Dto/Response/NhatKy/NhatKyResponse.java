@@ -1,5 +1,6 @@
 package org.example.quanlysu5.Dto.Response.NhatKy;
 
+import jakarta.persistence.Column;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -38,6 +39,11 @@ public class NhatKyResponse {
 
     TrangThaiNhatKy trangThai;
 
+    String uri;
+
+    String ipAddress;
+
     String thongBaoLoi;
+
     LocalDateTime createdAt;
 }

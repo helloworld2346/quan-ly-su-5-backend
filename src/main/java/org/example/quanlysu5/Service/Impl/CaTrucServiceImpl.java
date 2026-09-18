@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.CaTrucRequest;
 import org.example.quanlysu5.Dto.Request.KhoangThoiGianRequest;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
@@ -93,6 +94,7 @@ public class CaTrucServiceImpl implements CaTrucService {
 
     @Override
     @Transactional
+    @AuditLog(doiTuong = DoiTuongNhatKy.CA_TRUC, hanhDong = HanhDongNhatKy.CREATE)
     public CaTrucResponse createCaTruc(CaTrucRequest request) {
 
         int soNgay = 0;
@@ -104,18 +106,6 @@ public class CaTrucServiceImpl implements CaTrucService {
                     khungGioRepo.findByLoaiBaoBan(
                                     LoaiBaoBan.CATRUC_CHIHUY)
                             .orElseThrow(() -> {
-                                nhatKyService.createNhatKy(
-                                        NhatKyRequest.builder()
-                                                .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                                                .hanhDong(HanhDongNhatKy.CREATE)
-                                                .taiKhoan(SecurityUtils.getClaim("sub"))
-                                                .trangThai(TrangThaiNhatKy.THAT_BAI)
-                                                .moTa("Tài khoản " + SecurityUtils.getUsername()
-                                                        + " tạo ca trực thất bại: "
-                                                        + ErrorCode.TRUCCHIHUY_NOT_FOUND.getMessage())
-                                                .build()
-                                );
-
                                 return new AppException(ErrorCode.TRUCCHIHUY_NOT_FOUND);
                             })
                             .getSoNgayTruc()
@@ -129,17 +119,7 @@ public class CaTrucServiceImpl implements CaTrucService {
                     khungGioRepo.findByLoaiBaoBan(
                                     LoaiBaoBan.CATRUC_BANTACCHIEN)
                             .orElseThrow(() -> {
-                                nhatKyService.createNhatKy(
-                                        NhatKyRequest.builder()
-                                                .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                                                .hanhDong(HanhDongNhatKy.CREATE)
-                                                .taiKhoan(SecurityUtils.getClaim("sub"))
-                                                .trangThai(TrangThaiNhatKy.THAT_BAI)
-                                                .moTa("Tài khoản " + SecurityUtils.getUsername()
-                                                        + " tạo ca trực thất bại: "
-                                                        + ErrorCode.TRUCBANTACCHIEN_NOT_FOUND.getMessage())
-                                                .build()
-                                );
+
 
                                 return new AppException(ErrorCode.TRUCBANTACCHIEN_NOT_FOUND);
                             })
@@ -160,27 +140,13 @@ public class CaTrucServiceImpl implements CaTrucService {
 
             current = current.plusDays(1);
         }
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " tạo thông tin ca trực mới")
-                .build());
 
         return caTrucMapper.toResponse(lastResult);
     }
     @Override
     public CaTrucResponse updateCaTruc(String idCaTruc, CaTrucForm update) {
         CaTrucEntity caTruc=caTrucRepo.findById(idCaTruc).orElseThrow(()->{
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                    .hanhDong(HanhDongNhatKy.UPDATE)
-                    .doiTuongId(idCaTruc)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập thông tin ca trực thất bại do "+ErrorCode.CATRUC_NOT_FOUND)
-                    .build());
+
             return new AppException(ErrorCode.CATRUC_NOT_FOUND);
         });
         caTrucMapper.update(caTruc,update);
@@ -190,38 +156,15 @@ public class CaTrucServiceImpl implements CaTrucService {
         caTruc.setTrucBanTacChien(trucBanTacChien);
 
         caTrucRepo.save(caTruc);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(idCaTruc)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " cập nhập thông tin ca trực ")
-                .build());
+
         return caTrucMapper.toResponse(caTruc);
     }
 
     @Override
     public void deleteCaTruc(String idCaTruc) {
         CaTrucEntity caTruc=caTrucRepo.findById(idCaTruc).orElseThrow(()->{
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                    .hanhDong(HanhDongNhatKy.UPDATE)
-                    .doiTuongId(idCaTruc)
-                    .taiKhoan(SecurityUtils.getClaim("sub"))
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " xóa thông tin ca trực thất bại do "+ErrorCode.CATRUC_NOT_FOUND)
-                    .build());
             return new AppException(ErrorCode.CATRUC_NOT_FOUND);
         });
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                .hanhDong(HanhDongNhatKy.DELETE)
-                .doiTuongId(idCaTruc)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " xóa thông tin ca trực ")
-                .build());
         caTrucRepo.deleteById(idCaTruc);
     }
 
@@ -300,15 +243,6 @@ public class CaTrucServiceImpl implements CaTrucService {
         // trucChiHuy / trucBanTacChien để null, phân công thủ công sau
 
         CaTrucEntity saved = caTrucRepo.save(caTruc);
-
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.CA_TRUC)
-                .hanhDong(HanhDongNhatKy.CREATE)
-                .doiTuongId(saved.getIdCatruc())
-                .taiKhoan(tkentity.getIdTaiKhoan())
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Hệ thống tự tạo ca trực ngày " + ngay)
-                .build());
 
         return saved;
     }

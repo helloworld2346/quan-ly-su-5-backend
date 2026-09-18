@@ -60,6 +60,15 @@ public class NhatKyEntity extends BaseEntity{
     )
     TrangThaiNhatKy trangThai;
 
+    @Column(name = "httpMethod", columnDefinition = "VARCHAR(10) COMMENT 'HTTP method'")
+    String httpMethod;
+
+    @Column(name = "uri", columnDefinition = "VARCHAR(512) COMMENT 'Đường dẫn request'")
+    String uri;
+
+    @Column(name = "ipAddress", columnDefinition = "VARCHAR(64) COMMENT 'IP người dùng'")
+    String ipAddress;
+
     @Column(columnDefinition = "VARCHAR(1000) COMMENT 'Thông báo lỗi'")
     String thongBaoLoi;
 }

@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Config.MyWebSocketHandler;
 import org.example.quanlysu5.Dto.Request.ChucNangOverrideRequest;
 import org.example.quanlysu5.Dto.Request.NhatKyRequest;
@@ -62,28 +63,15 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.CREATE)
     public TaiKhoanResponse createdTaiKhoanResponse(TaiKhoanRequest taiKhoanRequest) {
         TaikhoanEntity taikhoanEntity = taiKhoanMapper.toEntity(taiKhoanRequest);
         String Mk = passwordEncoder.encode(taiKhoanRequest.getMatkhau());
         taiKhoanRepo.findByTenDangNhapAndMatKhau(taiKhoanRequest.getTenDangNhap(), Mk)
                 .ifPresent(account -> {
-                    nhatKyService.createNhatKy(NhatKyRequest.builder()
-                            .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                            .hanhDong(HanhDongNhatKy.CREATE)
-                            .taiKhoan(account.getIdTaiKhoan())
-                            .trangThai(TrangThaiNhatKy.THAT_BAI)
-                            .moTa("Tài khoản " + SecurityUtils.getUsername() + " Tạo tài khoản thất bại do " + ErrorCode.ACCOUNT_IS_EXIST.getMessage())
-                            .build());
                     throw new AppException(ErrorCode.ACCOUNT_IS_EXIST);
                 });
         if (Boolean.TRUE.equals(taikhoanEntity.getKhoa())) {
-            nhatKyService.createNhatKy(NhatKyRequest.builder()
-                    .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                    .hanhDong(HanhDongNhatKy.CREATE)
-                    .taiKhoan(taikhoanEntity.getIdTaiKhoan())
-                    .trangThai(TrangThaiNhatKy.THAT_BAI)
-                    .moTa("Tài khoản " + SecurityUtils.getUsername() + " Tạo tài khoản thất bại do " + ErrorCode.ACCOUNT_IS_EXIST.getMessage())
-                    .build());
             throw new AppException(ErrorCode.ACCOUNT_IS_EXIST);
         }
         DonViEntity donViEntity = donViService.getById(taiKhoanRequest.getDonVi());
@@ -108,6 +96,7 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.UPDATE)
     public TaiKhoanResponse updateTaiKhoan(String idTaiKhoan, TaiKhoanRequest request) {
         TaikhoanEntity taiKhoan = taiKhoanRepo
                 .findByIdTaiKhoanAndIsDeletedFalse(idTaiKhoan)
@@ -121,14 +110,6 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
         taiKhoan.setVaiTro(vaiTro);
         DonViEntity donVi = donViService.getById(request.getDonVi());
         taiKhoan.setDonVi(donVi);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(idTaiKhoan)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập tài khoản " + request.getTenTaiKhoan())
-                .build());
 
         TaikhoanEntity saved = taiKhoanRepo.save(taiKhoan);
 
@@ -136,52 +117,31 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteTaiKhoan(String idTaiKhoan) {
         TaikhoanEntity taiKhoan = taiKhoanRepo
                 .findByIdTaiKhoanAndIsDeletedFalse(idTaiKhoan)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.DELETE)
-                .doiTuongId(idTaiKhoan)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Xóa tài khoản " + taiKhoan.getTenTaiKhoan())
-                .build());
         taiKhoan.setIsDeleted(true);
         taiKhoan.setDeletedAt(LocalDateTime.now());
         taiKhoanRepo.save(taiKhoan);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.UPDATE)
     public void resetMatKhau(String idTaiKhoan, String matKhauMoi) {
         TaikhoanEntity taiKhoan = taiKhoanRepo
                 .findByIdTaiKhoanAndIsDeletedFalse(idTaiKhoan)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.UPDATE)
-                .doiTuongId(idTaiKhoan)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Cập nhập mật khẩu tài khoản " + taiKhoan.getTenTaiKhoan())
-                .build());
         taiKhoan.setMatKhau(passwordEncoder.encode(matKhauMoi));
         taiKhoanRepo.save(taiKhoan);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.LOCK)
     public TaiKhoanResponse lockTaiKhoan(String id) {
         TaikhoanEntity taiKhoan = getTaiKhoanById(id);
         taiKhoan.setKhoa(true);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.LOCK)
-                .doiTuongId(id)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Khóa tài khoản " + taiKhoan.getTenTaiKhoan())
-                .build());
         String jsonMessage = """
                 {
                     "type":"FORCE_LOGOUT",
@@ -204,16 +164,9 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.UNLOCK)
     public TaiKhoanResponse unlockTaiKhoan(String id) {
         TaikhoanEntity taiKhoan = getTaiKhoanById(id);
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.UNLOCK)
-                .doiTuongId(id)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername() + " Mở khóa tài khoản " + taiKhoan.getTenTaiKhoan())
-                .build());
         taiKhoan.setKhoa(false);
         TaikhoanEntity saved = taiKhoanRepo.save(taiKhoan);
 
@@ -243,6 +196,7 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TAI_KHOAN, hanhDong = HanhDongNhatKy.UPDATE_FUNCTION)
     public TaiKhoanResponse updateChucNangOverride(String idTaiKhoan, ChucNangOverrideRequest request) {
         TaikhoanEntity taiKhoan = taiKhoanRepo
                 .findByIdTaiKhoanAndIsDeletedFalse(idTaiKhoan)
@@ -253,15 +207,6 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
         taiKhoan.setChucNangBo(request.getChucNangBo() != null
                 ? new HashSet<>(request.getChucNangBo()) : new HashSet<>());
 
-        nhatKyService.createNhatKy(NhatKyRequest.builder()
-                .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
-                .hanhDong(HanhDongNhatKy.UPDATE_FUNCTION)
-                .doiTuongId(idTaiKhoan)
-                .taiKhoan(SecurityUtils.getClaim("sub"))
-                .trangThai(TrangThaiNhatKy.THANH_CONG)
-                .moTa("Tài khoản " + SecurityUtils.getUsername()
-                        + " Cập nhật quyền override cho tài khoản " + taiKhoan.getTenTaiKhoan())
-                .build());
         String jsonMessage = """
                 {
                     "type":"UPDATE_FUNCTION",
