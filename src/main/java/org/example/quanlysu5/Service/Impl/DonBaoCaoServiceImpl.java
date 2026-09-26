@@ -67,10 +67,18 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
 
         DonViEntity donViEntity = donViService.getById(request.getDonVi());
 
+
         // Mặc định là báo cáo của chính đơn vị nếu không truyền loại
         LoaiDonBaoCao loai = request.getLoaiDonBaoCao() != null
                 ? request.getLoaiDonBaoCao()
                 : LoaiDonBaoCao.DON_VI;
+        LocalDate ngay = request.getThoiGianBaoCao().toLocalDate();
+        LocalDateTime start = ngay.atStartOfDay();
+        LocalDateTime end   = ngay.atTime(23, 59, 59);
+        if (DonBaoCaoRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(
+                donViEntity.getMaDonVi(), start, end, loai)) {
+            throw new AppException(ErrorCode.DONBAOCAO_IS_EXIST);
+        }
 
         // Chỉ đơn vị cấp Trung đoàn mới được tạo báo cáo TONG_HOP
         if (loai == LoaiDonBaoCao.TONG_HOP

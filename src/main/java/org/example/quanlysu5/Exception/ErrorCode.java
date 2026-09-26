@@ -33,6 +33,7 @@ public enum ErrorCode {
     CATRUC_NOT_FOUND(1002, "Không tìm thấy ca trưc", HttpStatus.NOT_FOUND),
     BAOCAO_TONGHOP_KHONG_HOP_LE(1006, "Chỉ đơn vị cấp Trung đoàn mới được tạo báo cáo tổng hợp", HttpStatus.BAD_REQUEST),
     CATRUC_IS_EXIST(1003, "Ca trực đã tồn tại", HttpStatus.CONFLICT),
+    FILE_NOT_SUPPORTED(1004, "Tập tin không được hỗ trợ", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
     SHIFT_CANNOT_UPDATE_BECAUSE_REPORT_EXISTS(
             1006,
             "Không thể chỉnh sửa ca trực vì ca trực này đã được lập đơn báo cáo.",

@@ -92,6 +92,13 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         LoaiDonBaoCao loai = request.getLoaiDonBaoCao() != null
                 ? request.getLoaiDonBaoCao()
                 : LoaiDonBaoCao.DON_VI;
+        LocalDate ngay = request.getThoiGianBaoCao().toLocalDate();
+        LocalDateTime start = ngay.atStartOfDay();
+        LocalDateTime end   = ngay.atTime(23, 59, 59);
+        if (ctDangCtRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(
+                donViEntity.getMaDonVi(), start, end, loai)) {
+            throw new AppException(ErrorCode.DONBAOCAO_IS_EXIST);
+        }
         // Chỉ đơn vị cấp Trung đoàn mới được tạo báo cáo tổng hợp
         if (loai == LoaiDonBaoCao.TONG_HOP
                 && donViEntity.getCapDonVi() != CapDonVi.SU_DOAN

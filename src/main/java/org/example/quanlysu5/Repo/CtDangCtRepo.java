@@ -21,6 +21,13 @@ public interface CtDangCtRepo extends JpaRepository<CtDangCtEntity,String> {
             LoaiDonBaoCao loaiDonBaoCao
     );
 
+    boolean existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(
+            String idDonVi,
+            LocalDateTime start,
+            LocalDateTime end,
+            LoaiDonBaoCao loaiDonBaoCao
+    );
+
     Optional<CtDangCtEntity> findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
             String idDonVi,
             LocalDateTime start,

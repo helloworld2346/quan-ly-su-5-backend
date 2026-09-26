@@ -69,6 +69,9 @@ public class NhatKyEntity extends BaseEntity{
     @Column(name = "ipAddress", columnDefinition = "VARCHAR(64) COMMENT 'IP người dùng'")
     String ipAddress;
 
+    @Column(name = "macAddress", columnDefinition = "VARCHAR(64) COMMENT 'Địa chỉ MAC (chỉ khi cùng LAN)'")
+    String macAddress;
+
     @Column(columnDefinition = "VARCHAR(1000) COMMENT 'Thông báo lỗi'")
     String thongBaoLoi;
 }

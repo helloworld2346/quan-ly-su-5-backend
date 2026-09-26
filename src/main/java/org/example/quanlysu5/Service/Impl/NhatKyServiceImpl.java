@@ -53,6 +53,9 @@ public class NhatKyServiceImpl implements NhatKyService {
         if (nhatKy.getIpAddress() == null) {
             nhatKy.setIpAddress(SecurityUtils.getCurrentIp());
         }
+        if (nhatKy.getMacAddress() == null) {
+            nhatKy.setMacAddress(SecurityUtils.getCurrentMac());
+        }
 
         nhatKy.setCreatedAt(LocalDateTime.now());
         nhatKy.setIsDeleted(false);

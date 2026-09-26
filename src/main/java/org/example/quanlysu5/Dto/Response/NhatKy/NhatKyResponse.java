@@ -43,6 +43,8 @@ public class NhatKyResponse {
 
     String ipAddress;
 
+    String macAddress;
+
     String thongBaoLoi;
 
     LocalDateTime createdAt;
