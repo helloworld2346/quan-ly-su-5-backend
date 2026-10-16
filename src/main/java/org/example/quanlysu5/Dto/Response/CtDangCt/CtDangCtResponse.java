@@ -40,5 +40,10 @@ public class CtDangCtResponse {
     Status status;
 
     DonViNoList donVi;
+
+    String tenFile;
+
+    String duongDanFile;
+
     LocalDateTime updatedAt;
 }

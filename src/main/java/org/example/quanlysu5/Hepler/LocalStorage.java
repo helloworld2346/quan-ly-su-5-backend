@@ -5,11 +5,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -36,11 +38,31 @@ public class LocalStorage {
         return target;
     }
 
-    public String store(byte[] bytes, String objectName) throws IOException {
-        Path target = resolve(objectName);
-        Files.createDirectories(target.getParent());
-        Files.write(target, bytes);
-        return objectName;
+    public String store(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return null;
+        }
+        try {
+            String original = Paths.get(
+                    file.getOriginalFilename() == null ? "file" : file.getOriginalFilename()
+            ).getFileName().toString();
+
+            // tên duy nhất để tránh ghi đè
+            String objectName = UUID.randomUUID() + "_" + original;
+
+            Path target = root.resolve(objectName).normalize();
+            // chặn path traversal
+            if (!target.startsWith(root)) {
+                throw new IOException("Đường dẫn file không hợp lệ");
+            }
+
+            try (var in = file.getInputStream()) {
+                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            return objectName;
+        } catch (IOException e) {
+            throw new RuntimeException("Lưu file thất bại: " + e.getMessage(), e);
+        }
     }
 
     public InputStream load(String objectName) throws IOException {
@@ -89,4 +111,11 @@ public class LocalStorage {
             return n;
         }
     }
+    /** Đường dẫn tuyệt đối tới file (để lưu DB hoặc trả về). */
+    public String absolutePath(String objectName) {
+        return root.resolve(objectName).normalize().toString();
+    }
+
+    /** Đọc file để tải về. */
+
 }

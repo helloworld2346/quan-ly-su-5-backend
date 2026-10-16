@@ -42,6 +42,9 @@ public class TaikhoanEntity extends BaseEntity{
     @Column(columnDefinition = "BOOL COMMENT 'trạng thái khóa tài khoản'", nullable = false)
     Boolean khoa = false;
 
+    @Column(columnDefinition = "INT COMMENT 'số lần đăng nhập sai liên tiếp'", nullable = false)
+    Integer soLanDangNhapSai = 0;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
             name = "taikhoan_chucnang_them",

@@ -14,10 +14,12 @@ import org.example.quanlysu5.Enum.LoaiDonBaoCao;
 import org.example.quanlysu5.Form.CtDangCtForm;
 import org.example.quanlysu5.Service.CtDangCtService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -31,21 +33,21 @@ public class CtDangCtController {
 
     CtDangCtService ctDangCtService;
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<CtDangCtResponse> create(
-            @RequestBody @Valid CtDangCtRequest request
+            @RequestPart("data") @Valid CtDangCtRequest request,
+            @RequestPart(value = "file", required = false) MultipartFile file
     ) {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
-
         Jwt jwt = (Jwt) authentication.getPrincipal();
-
         String scope = jwt.getClaim("sub");
+
         return ApiResponse.<CtDangCtResponse>builder()
                 .code(0)
                 .success(true)
                 .message("Tạo chính trị đảng công tác thành công")
-                .Result(ctDangCtService.create(request,scope))
+                .Result(ctDangCtService.create(request, scope, file))
                 .build();
     }
 

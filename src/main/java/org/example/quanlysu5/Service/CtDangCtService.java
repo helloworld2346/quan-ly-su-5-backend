@@ -6,6 +6,7 @@ import org.example.quanlysu5.Dto.Response.CtDangCt.CtDangCtResponse;
 import org.example.quanlysu5.Form.CtDangCtForm;
 import org.example.quanlysu5.Module.CtDangCtEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -14,8 +15,7 @@ import java.util.List;
 public interface CtDangCtService {
     List<CtDangCtResponse> getAllByDonViCha(String idDonViCha,LocalDate ngayLoc);
     CtDangCtResponse getAllByIdDonVi(String idDonVi);
-    CtDangCtResponse create(CtDangCtRequest request,String idNguoiTao);
-    CtDangCtResponse update(CtDangCtForm update,String idCtDangCt);
+    CtDangCtResponse create(CtDangCtRequest request, String idNguoiTao, MultipartFile file);    CtDangCtResponse update(CtDangCtForm update, String idCtDangCt);
     List<CtDangCtResponse> getAllCtDangCtDonViConByDonVi(String idDonVi, LocalDate ngayLoc,String loaiDonBaoCao);
     CtDangCtResponse getAllCtDangCtByDonVi(String idDonVi, LocalDate ngayLoc,String loaiBaoBan);
     List<CtDangCtResponse> getAllCtDangCtByDonViVaKhoangThoiGian(String idDonVi, LocalDate start, LocalDate end);

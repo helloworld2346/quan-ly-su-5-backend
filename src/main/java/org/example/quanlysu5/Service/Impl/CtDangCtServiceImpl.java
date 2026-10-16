@@ -15,6 +15,7 @@ import org.example.quanlysu5.Enum.*;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Form.CtDangCtForm;
+import org.example.quanlysu5.Hepler.LocalStorage;
 import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.CtDangCtMapper;
 import org.example.quanlysu5.Module.CtDangCtEntity;
@@ -25,6 +26,7 @@ import org.example.quanlysu5.Service.CtDangCtService;
 import org.example.quanlysu5.Service.DonViService;
 import org.example.quanlysu5.Service.NhatKyService;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,6 +44,7 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     CtDangCtRepo ctDangCtRepo;
     DonViService donViService;
     NhatKyService nhatKyService;
+    LocalStorage localStorage;
     MyWebSocketHandler myWebSocketHandler;
     @Override
     public List<CtDangCtResponse> getAllByDonViCha(String idDonViCha, LocalDate ngayLoc) {
@@ -82,13 +85,14 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
+    // thêm vào danh sách field inject của class
+
     @Override
     @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.CREATE)
-    public CtDangCtResponse create(CtDangCtRequest request,String idNguoiTao) {
-        CtDangCtEntity ctDangCtEntity=ctDangCtMapper.toEntity(request);
-        DonViEntity donViEntity=donViService.getById(request.getDonVi());
+    public CtDangCtResponse create(CtDangCtRequest request, String idNguoiTao, MultipartFile file) {
+        CtDangCtEntity ctDangCtEntity = ctDangCtMapper.toEntity(request);
+        DonViEntity donViEntity = donViService.getById(request.getDonVi());
 
-        // Xác định loại báo cáo: null => DON_VI
         LoaiDonBaoCao loai = request.getLoaiDonBaoCao() != null
                 ? request.getLoaiDonBaoCao()
                 : LoaiDonBaoCao.DON_VI;
@@ -99,18 +103,24 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                 donViEntity.getMaDonVi(), start, end, loai)) {
             throw new AppException(ErrorCode.DONBAOCAO_IS_EXIST);
         }
-        // Chỉ đơn vị cấp Trung đoàn mới được tạo báo cáo tổng hợp
         if (loai == LoaiDonBaoCao.TONG_HOP
                 && donViEntity.getCapDonVi() != CapDonVi.SU_DOAN
                 && donViEntity.getCapDonVi() != CapDonVi.TRUNG_DOAN
                 && donViEntity.getCapDonVi() != CapDonVi.TIEU_DOAN
-                && (donViEntity.getCapDonVi() != CapDonVi.BAN&&donViEntity.getKyhieuDonvi()!="BCT")
-                && (donViEntity.getCapDonVi() != CapDonVi.PHONG&&donViEntity.getKyhieuDonvi()!="pct")
+                && (donViEntity.getCapDonVi() != CapDonVi.BAN && !"BCT".equals(donViEntity.getKyhieuDonvi()))
+                && (donViEntity.getCapDonVi() != CapDonVi.PHONG && !"pct".equals(donViEntity.getKyhieuDonvi()))
         ) {
             throw new AppException(ErrorCode.BAOCAO_TONGHOP_KHONG_HOP_LE);
         }
-        ctDangCtEntity.setLoaiDonBaoCao(loai);
 
+        // ==== LƯU FILE (nếu có) ====
+        if (file != null && !file.isEmpty()) {
+            String objectName = localStorage.store(file);
+            ctDangCtEntity.setTenFile(file.getOriginalFilename());
+            ctDangCtEntity.setDuongDanFile(localStorage.absolutePath(objectName));
+        }
+
+        ctDangCtEntity.setLoaiDonBaoCao(loai);
         ctDangCtEntity.setCreatedAt(request.getThoiGianBaoCao());
         ctDangCtEntity.setDonVi(donViEntity);
         ctDangCtEntity.setNguoiTao(idNguoiTao);
@@ -119,7 +129,6 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         ctDangCtRepo.save(ctDangCtEntity);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
-
     @Override
     @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse update(CtDangCtForm update, String idCtDangCt) {

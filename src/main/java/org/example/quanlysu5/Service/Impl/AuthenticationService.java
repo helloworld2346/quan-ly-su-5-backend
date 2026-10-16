@@ -78,9 +78,45 @@ public class AuthenticationService {
                 .findByTenDangNhapIgnoreCaseAndIsDeleted(request.getUserName(),false)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
         log.warn(account.getTenTaiKhoan());
-
+        // 1) Nếu đã bị khóa thì chặn ngay, không cho thử tiếp
+        if (Boolean.TRUE.equals(account.getKhoa())) {
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+        }
 
         boolean authenticated = passwordEncoder.matches(request.getPassword(), account.getMatKhau());
+
+        // 2) Sai mật khẩu -> tăng bộ đếm, tới 3 lần thì khóa
+        if (!authenticated) {
+            int soLanSai = (account.getSoLanDangNhapSai() == null ? 0 : account.getSoLanDangNhapSai()) + 1;
+            account.setSoLanDangNhapSai(soLanSai);
+
+            if (soLanSai >= 3) {
+                account.setKhoa(true);
+                taiKhoanRepo.save(account);
+
+                nhatKyService.createNhatKy(NhatKyRequest.builder()
+                        .doiTuong(DoiTuongNhatKy.TAI_KHOAN)
+                        .hanhDong(HanhDongNhatKy.LOCK)
+                        .doiTuongId(account.getIdTaiKhoan())
+                        .taiKhoan(account.getIdTaiKhoan())
+                        .trangThai(TrangThaiNhatKy.THANH_CONG)
+                        .moTa("Tài khoản " + account.getTenTaiKhoan()
+                                + " bị khóa do nhập sai mật khẩu quá 3 lần")
+                        .build());
+
+                throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+            }
+
+            taiKhoanRepo.save(account);
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+
+        // 3) Đăng nhập đúng -> reset bộ đếm
+        if (account.getSoLanDangNhapSai() != null && account.getSoLanDangNhapSai() != 0) {
+            account.setSoLanDangNhapSai(0);
+            taiKhoanRepo.save(account);
+        }
+
 
         if (!authenticated) throw new AppException(ErrorCode.UNAUTHENTICATED);
 
