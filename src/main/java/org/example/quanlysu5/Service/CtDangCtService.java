@@ -26,6 +26,7 @@ public interface CtDangCtService {
     CtDangCtResponse updateStatusWaitingApprove(String id);
     CtDangCtResponse updateStatusWaitingDraf(String id);
     CtDangCtResponse updateStatusRefuse(String id, GhiChuRequest ghichu);
+    CtDangCtResponse update(CtDangCtForm update, String idCtDangCt, MultipartFile file);
 
 
 

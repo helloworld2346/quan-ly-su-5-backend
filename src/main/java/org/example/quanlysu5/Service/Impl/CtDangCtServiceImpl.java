@@ -25,9 +25,11 @@ import org.example.quanlysu5.Repo.CtDangCtRepo;
 import org.example.quanlysu5.Service.CtDangCtService;
 import org.example.quanlysu5.Service.DonViService;
 import org.example.quanlysu5.Service.NhatKyService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -46,6 +48,10 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     NhatKyService nhatKyService;
     LocalStorage localStorage;
     MyWebSocketHandler myWebSocketHandler;
+
+    @lombok.experimental.NonFinal
+    @Value("${storage.base-url}")
+    private String baseUrl;
     @Override
     public List<CtDangCtResponse> getAllByDonViCha(String idDonViCha, LocalDate ngayLoc) {
 
@@ -113,11 +119,11 @@ public class CtDangCtServiceImpl implements CtDangCtService {
             throw new AppException(ErrorCode.BAOCAO_TONGHOP_KHONG_HOP_LE);
         }
 
-        // ==== LƯU FILE (nếu có) ====
         if (file != null && !file.isEmpty()) {
             String objectName = localStorage.store(file);
             ctDangCtEntity.setTenFile(file.getOriginalFilename());
-            ctDangCtEntity.setDuongDanFile(localStorage.absolutePath(objectName));
+            ctDangCtEntity.setDuongDanFile(baseUrl + "/" + objectName);
+            ctDangCtEntity.setObjectName(objectName); // thêm dòng này
         }
 
         ctDangCtEntity.setLoaiDonBaoCao(loai);
@@ -328,6 +334,36 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                 .build();
         myWebSocketHandler.sendToUser(ctDangCtEntity.getNguoiTao(), jsonMessage, thongBaoRequest);
 
+        ctDangCtRepo.save(ctDangCtEntity);
+        return ctDangCtMapper.toResponse(ctDangCtEntity);
+    }
+
+    @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
+    public CtDangCtResponse update(CtDangCtForm update, String idCtDangCt, MultipartFile file) {
+        CtDangCtEntity ctDangCtEntity = getById(idCtDangCt);
+        ctDangCtMapper.update(ctDangCtEntity, update);
+
+        if (file != null && !file.isEmpty()) {
+            // Xóa file cũ nếu có
+            if (ctDangCtEntity.getObjectName() != null) {
+                try {
+                    localStorage.delete(ctDangCtEntity.getObjectName());
+                } catch (IOException e) {
+                    log.warn("Không thể xóa file cũ: {}", e.getMessage());
+                }
+            }
+            String objectName = localStorage.store(file);
+            ctDangCtEntity.setTenFile(file.getOriginalFilename());
+            ctDangCtEntity.setDuongDanFile(baseUrl + "/" + objectName);
+            ctDangCtEntity.setObjectName(objectName);
+        }
+
+        if (!ctDangCtEntity.getStatus().equals(Status.Chờ_Duyệt)) {
+            ctDangCtEntity.setStatus(Status.Nháp);
+        } else {
+            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
+        }
         ctDangCtRepo.save(ctDangCtEntity);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }

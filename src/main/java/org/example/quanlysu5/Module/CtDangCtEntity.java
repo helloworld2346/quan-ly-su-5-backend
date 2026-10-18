@@ -50,6 +50,9 @@ public class CtDangCtEntity extends BaseEntity{
     @Column(name = "duong_dan_file", columnDefinition = "VARCHAR(512) COMMENT 'Đường dẫn file trên máy chủ'")
     String duongDanFile;
 
+    @Column(name = "object_name", columnDefinition = "VARCHAR(512) COMMENT 'Tên object file trên storage'")
+    String objectName;
+
     @Column(name = "ghi_chu", columnDefinition = "TEXT COMMENT 'ghi chú'")
     String ghiChu;
 
