@@ -16,25 +16,17 @@ import java.util.List;
 public interface CaTrucService {
     List<CaTrucResponse> getAllCaTrucToResponse();
 
+    // Ưu tiên 2: method mới lọc theo khoảng thời gian
+    List<CaTrucResponse> getAllCaTrucByKhoangThoiGian(LocalDate tuNgay, LocalDate denNgay);
+
     CaTrucEntity getByIdCaTruc(String idNguoiTruc);
-
     CaTrucResponse getByIdCaTrucResponse(String idNguoiTruc);
-
     CaTrucResponse createCaTruc(CaTrucRequest CaTrucRequest);
-
     CaTrucResponse updateCaTruc(String idCaTruc, CaTrucForm update);
-
     void deleteCaTruc(String idCaTruc);
-
     CaTrucEntity getByThoiGian(LocalDateTime thoigian);
-
     CanhBaoCaTrucResponse checkCaTruc();
-
     List<Boolean> getListExistCaTruc(KhoangThoiGianRequest request);
-
     CaTrucResponse getByNgayTruc(LocalDate ngayTruc);
-
     CaTrucEntity taoCaTrucTuDongChoNgay(LocalDate ngay);
-
-
 }

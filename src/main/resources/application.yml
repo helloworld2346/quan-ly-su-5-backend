@@ -4,9 +4,6 @@ server:
     
     servlet:
         context-path: /api
-        multipart:
-          max-file-size: 50MB
-          max-request-size: 55MB
 
 spring:
     application:
@@ -35,6 +32,11 @@ spring:
             hibernate:
                 format_sql: true
                 use_sql_comments: true
+
+    servlet:
+      multipart:
+        max-file-size: 50MB
+        max-request-size: 55MB
 
 springdoc:
     api-docs:
