@@ -75,11 +75,18 @@ public class CaTrucServiceImpl implements CaTrucService {
 
         return ds.get(0) + " - " + ds.get(1);
     }
+    public List<CaTrucResponse> getAllCaTrucToResponse(LocalDate tuNgay, LocalDate denNgay) {
+        if (tuNgay != null && denNgay != null) {
+            return caTrucRepo.findByNgaytrucBetweenAndIsDeletedFalse(tuNgay, denNgay)
+                    .stream().map(caTrucMapper::toResponse).collect(Collectors.toList());
+        }
+        return caTrucRepo.findAllByIsDeleted(false).stream()
+                .map(caTrucMapper::toResponse).collect(Collectors.toList());
+    }
+
     @Override
     public List<CaTrucResponse> getAllCaTrucToResponse() {
-        return caTrucRepo.findAllByIsDeleted(false).stream()
-                .map(caTrucMapper::toResponse)
-                .collect(Collectors.toList());
+        return List.of();
     }
 
     @Override

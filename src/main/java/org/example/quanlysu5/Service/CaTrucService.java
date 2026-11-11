@@ -29,4 +29,6 @@ public interface CaTrucService {
     List<Boolean> getListExistCaTruc(KhoangThoiGianRequest request);
     CaTrucResponse getByNgayTruc(LocalDate ngayTruc);
     CaTrucEntity taoCaTrucTuDongChoNgay(LocalDate ngay);
+
+    List<CaTrucResponse> getAllCaTrucToResponse(LocalDate tuNgay, LocalDate denNgay);
 }

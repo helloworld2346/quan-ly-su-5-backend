@@ -5,10 +5,7 @@ import org.example.quanlysu5.Dto.Response.DonVi.DonViResponse;
 import org.example.quanlysu5.Enum.CapDonVi;
 import org.example.quanlysu5.Form.DonviForm;
 import org.example.quanlysu5.Module.DonViEntity;
-import org.mapstruct.AfterMapping;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +50,7 @@ public interface DonViMapper {
     // Format ký hiệu
     // =====================================================
 
+    @Named("formatKyHieu")
     default String formatKyHieu(String kyHieu) {
 
         if (kyHieu == null) {

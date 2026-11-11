@@ -76,13 +76,13 @@ public class DonBaoCaoController {
     @GetMapping("/search/DonVi/{idDonVi}")
     public ApiResponse<DonBaoCaoResponse> getDonBaoCaoById(
             @PathVariable String idDonVi,
-            @RequestParam(required = false) LoaiDonBaoCao loaiDonBaoCao,
+            @RequestParam(required = false, defaultValue = "DON_VI") LoaiDonBaoCao loaiDonBaoCao,
             @RequestParam
             @DateTimeFormat(pattern = "dd/MM/yyyy")
             LocalDate ngayLoc) {
 
         return ApiResponse.<DonBaoCaoResponse>builder()
-                .Result(donBaoCaoService.getAllDonBaoCaoByDonVi(idDonVi, ngayLoc, loaiDonBaoCao.toString()))
+                .Result(donBaoCaoService.getAllDonBaoCaoByDonVi(idDonVi, ngayLoc, loaiDonBaoCao.name()))
                 .message("Lấy thông tin đơn báo cáo thành công")
                 .success(true)
                 .code(0)
