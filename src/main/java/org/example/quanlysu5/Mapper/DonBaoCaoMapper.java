@@ -4,9 +4,7 @@ import org.example.quanlysu5.Dto.Request.DonBaoCaoRequest;
 import org.example.quanlysu5.Dto.Response.DonBaoCao.DonBaoCaoResponse;
 import org.example.quanlysu5.Form.DonBaoCaoForm;
 import org.example.quanlysu5.Module.DonBaoCaoEntity;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
 @Mapper(componentModel = "spring")
 public interface DonBaoCaoMapper {
@@ -19,6 +17,8 @@ public interface DonBaoCaoMapper {
     DonBaoCaoEntity toEntity(DonBaoCaoRequest request);
 
     DonBaoCaoResponse toResponse(DonBaoCaoEntity role);
+
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "donVi", ignore = true)
     void update(@MappingTarget DonBaoCaoEntity role, DonBaoCaoForm update);
 }

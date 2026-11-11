@@ -5,16 +5,23 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
+import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Request.TrucBanTacChienRequest;
 import org.example.quanlysu5.Dto.Response.TrucBanTacChien.TrucBanTacChienResponse;
+import org.example.quanlysu5.Enum.DoiTuongNhatKy;
+import org.example.quanlysu5.Enum.HanhDongNhatKy;
+import org.example.quanlysu5.Enum.TrangThaiNhatKy;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Form.TrucBanTacChienForm;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.TrucBanTacChienMapper;
 import org.example.quanlysu5.Module.CaTrucEntity;
 import org.example.quanlysu5.Module.TrucBanTacChienEntity;
 import org.example.quanlysu5.Repo.CaTrucRepo;
 import org.example.quanlysu5.Repo.TrucBanTacChienRepo;
+import org.example.quanlysu5.Service.NhatKyService;
 import org.example.quanlysu5.Service.TrucBanTacChienService;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +39,7 @@ public class TrucBanTacChienServiceImpl implements TrucBanTacChienService {
     private final TrucBanTacChienRepo trucBanTacChienRepo;
     TrucBanTacChienMapper trucBanTacChienMapper;
     CaTrucRepo caTrucRepo;
+    NhatKyService nhatKyService;
     @Override
     public List<TrucBanTacChienResponse> getAllTrucBanTacChienToResponse() {
         return trucBanTacChienRepo.findAllByIsDeleted(false).stream().map(trucBanTacChienMapper::toResponse)
@@ -56,18 +64,21 @@ public class TrucBanTacChienServiceImpl implements TrucBanTacChienService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN, hanhDong = HanhDongNhatKy.CREATE)
     public TrucBanTacChienResponse createNguoiTruc(TrucBanTacChienRequest trucBanTacChienRequest) {
         TrucBanTacChienEntity trucBanTacChien=trucBanTacChienMapper.toEntity(trucBanTacChienRequest);
         trucBanTacChien.setIsDeleted(false);
         trucBanTacChien.setCreatedAt(LocalDateTime.now());
         if(trucBanTacChienRepo.findBySodienthoaiAndTenNguoitrucAndIsDeleted(trucBanTacChien.getSodienthoai(),trucBanTacChien.getTenNguoitruc(),false)==null){
+
             throw new AppException(ErrorCode.TRUCBANTACCHIEN_IS_EXIST);
         }
-
-        return trucBanTacChienMapper.toResponse(trucBanTacChienRepo.save(trucBanTacChien));
+        trucBanTacChienRepo.save(trucBanTacChien);
+        return trucBanTacChienMapper.toResponse(trucBanTacChien);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN, hanhDong = HanhDongNhatKy.UPDATE)
     public TrucBanTacChienResponse updateNguoiTruc(String idNguoiTruc, TrucBanTacChienForm update) {
 
         if(trucBanTacChienRepo.findBySodienthoaiAndTenNguoitrucAndIsDeleted(update.getSodienthoai(),update.getTenNguoitruc(),false)!=null){
@@ -102,9 +113,12 @@ public class TrucBanTacChienServiceImpl implements TrucBanTacChienService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_BAN_TAC_CHIEN, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteNguoiTruc(String idNguoiTruc) {
         TrucBanTacChienEntity trucBanTacChien=trucBanTacChienRepo.findById(idNguoiTruc)
-                .orElseThrow(()->new AppException(ErrorCode.TRUCBANTACCHIEN_NOT_FOUND));
+                .orElseThrow(()->{
+                   return new AppException(ErrorCode.TRUCBANTACCHIEN_NOT_FOUND);
+                });
         trucBanTacChien.setIsDeleted(true);
         trucBanTacChienRepo.save(trucBanTacChien);
     }

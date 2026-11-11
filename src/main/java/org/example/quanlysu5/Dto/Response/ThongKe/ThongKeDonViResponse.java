@@ -7,6 +7,8 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
 
+import java.util.List;
+
 @SuperBuilder
 @Data
 @NoArgsConstructor
@@ -22,4 +24,6 @@ public class ThongKeDonViResponse {
      Integer quanSoVang;
 
      Double tyLeHienDien;
+
+
 }

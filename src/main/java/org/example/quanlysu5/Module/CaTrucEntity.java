@@ -10,6 +10,11 @@ import java.util.Date;
 import java.util.List;
 
 @Entity
+@Table(name = "ca_truc_entity", indexes = {
+        @Index(name = "idx_ca_truc_ngaytruc", columnList = "ngaytruc"),
+        @Index(name = "idx_ca_truc_is_deleted", columnList = "is_deleted"),
+        @Index(name = "idx_ca_truc_ngaytruc_deleted", columnList = "ngaytruc, is_deleted")
+})
 @SuperBuilder
 @Getter
 @Setter

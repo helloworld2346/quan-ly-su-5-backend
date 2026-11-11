@@ -8,6 +8,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
 import org.example.quanlysu5.Dto.Response.DonVi.DonViNoList;
 import org.example.quanlysu5.Dto.Response.DonVi.DonViResponse;
+import org.example.quanlysu5.Enum.LoaiDonBaoCao;
 import org.example.quanlysu5.Enum.Status;
 
 import java.time.LocalDateTime;
@@ -24,6 +25,10 @@ public class CtDangCtResponse {
 
     String noiDungDotXuat;
 
+    LoaiDonBaoCao loaiDonBaoCao;
+
+    String chuKySo;
+
     String ketQua;
 
     String trucBanNoiVu;
@@ -35,5 +40,10 @@ public class CtDangCtResponse {
     Status status;
 
     DonViNoList donVi;
+
+    String tenFile;
+
+    String duongDanFile;
+
     LocalDateTime updatedAt;
 }

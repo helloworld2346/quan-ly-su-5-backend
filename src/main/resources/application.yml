@@ -1,9 +1,9 @@
 server:
     address: 0.0.0.0
     port: 8080
+    
     servlet:
         context-path: /api
-
 
 spring:
     application:
@@ -11,7 +11,7 @@ spring:
 
     datasource:
         driver-class-name: com.mysql.cj.jdbc.Driver
-        url: jdbc:mysql://localhost:3306/quanlysu5?createDatabaseIfNotExist=true&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+        url: jdbc:mysql://127.0.0.1:3306/quanlysu5?createDatabaseIfNotExist=true&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
         username: root
         password: root
 
@@ -33,6 +33,12 @@ spring:
                 format_sql: true
                 use_sql_comments: true
 
+
+    servlet:
+      multipart:
+        max-file-size: 50MB
+        max-request-size: 55MB
+
 springdoc:
     api-docs:
         path: /v3/api-docs
@@ -40,6 +46,26 @@ springdoc:
     swagger-ui:
         path: /swagger-ui.html
 
+
+backup:
+  dir: ./backups
+  schema-dir: ./backups/schema      # file cấu trúc DB
+  data-dir: ./backups/data          # file data tuần/tháng
+  mysqldump-path: "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe"
+  database: quanlysu5
+  username: root
+  password: root
+  host: 127.0.0.1
+  port: 3306
+  # Bảng dữ liệu nghiệp vụ (sinh ra hằng ngày) — sẽ backup theo tuần/tháng
+  data-tables: don_bao_cao_entity,nhiem_vu_ngay_entity,ct_dang_ct_entity,ca_truc_entity,nhat_ky_entity,thong_bao_entity
+
+#storage:
+#  location: C:\Users\Administrator\Desktop\superSecretHaHa         # thư mục gốc lưu file trên máy chủ
+#  base-url: http://172.20.120.207:8081/files/raw
+storage:
+  location: D:\Code\QuanLySu5         # thư mục gốc lưu file trên máy chủ
+  base-url: http://192.168.2.46:8080/files/raw
 jwt:
     valid-duration: 3600
     refreshable-duration: 360000

@@ -2,6 +2,7 @@ package org.example.quanlysu5.Service;
 
 import org.example.quanlysu5.Dto.Request.DonviRequest;
 import org.example.quanlysu5.Dto.Response.DonVi.DonViResponse;
+import org.example.quanlysu5.Dto.Response.DonVi.QuanSoBienCheResponse;
 import org.example.quanlysu5.Form.DonviForm;
 import org.example.quanlysu5.Module.DonViEntity;
 import org.springframework.data.domain.Page;
@@ -17,8 +18,11 @@ public interface DonViService {
     List<DonViResponse> toUnitsList();
 
     DonViResponse createDonVi(DonviRequest donviRequest);
+    DonViEntity getByKyHieuDonVi(String kyhieuDonvi);
 
     DonViResponse updateDonVi(String idDonVi, DonviForm update);
 
+
     DonViEntity getById(String id);
+    QuanSoBienCheResponse tinhQuanSoBienChe(String maDonVi);
 }

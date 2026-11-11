@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
+import org.example.quanlysu5.Enum.LoaiDonBaoCao;
 import org.example.quanlysu5.Enum.Status;
 
 import java.time.LocalDateTime;
@@ -31,11 +32,18 @@ public class DonBaoCaoEntity extends BaseEntity{
     @Column(name = "quan_so_vang",columnDefinition = "INTEGER COMMENT 'tổng vắng'")
     Integer quanSoVang;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "loai_don_bao_cao", columnDefinition = "VARCHAR(20) COMMENT 'Loại báo cáo: DON_VI hoặc TONG_HOP'")
+    LoaiDonBaoCao loaiDonBaoCao;
+
     @Column(name = "thoi_gian_bao_cao", columnDefinition = "DATETIME COMMENT 'thời gian báo cáo'")
     LocalDateTime thoiGianBaoCao;
 
     @Column(name = "thoi_gian_gui", columnDefinition = "DATETIME COMMENT 'thời gian gửi'")
     LocalDateTime thoiGianGui;
+
+    @Column(name = "chu_ky_so", columnDefinition = "LONGTEXT COMMENT 'ảnh chữ ký số base64'")
+    String chuKySo;
 
 
     @Enumerated(EnumType.STRING)
@@ -49,7 +57,7 @@ public class DonBaoCaoEntity extends BaseEntity{
     @Column(name = "nguoi_tao", columnDefinition = "TEXT COMMENT 'người tạo'")
     String  nguoiTao;
 
-    @Column(name = "chi_tiet_vang", columnDefinition = "TEXT COMMENT 'chi tiet vắng'")
+    @Column(name = "chi_tiet_vang", columnDefinition = "LONGTEXT COMMENT 'chi tiet vắng'")
     String  chiTietVang;
 
     @Column(name = "ghi_chu", columnDefinition = "TEXT COMMENT 'ghi chú'")

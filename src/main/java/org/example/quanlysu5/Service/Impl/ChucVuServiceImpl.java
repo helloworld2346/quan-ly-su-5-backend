@@ -4,14 +4,21 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.ChucVuRequest;
+import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.ChucVuResponse;
+import org.example.quanlysu5.Enum.DoiTuongNhatKy;
+import org.example.quanlysu5.Enum.HanhDongNhatKy;
+import org.example.quanlysu5.Enum.TrangThaiNhatKy;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.ChucVuMapper;
 import org.example.quanlysu5.Module.ChucVuEntity;
 import org.example.quanlysu5.Repo.ChucVuRepo;
 import org.example.quanlysu5.Service.ChucVuService;
+import org.example.quanlysu5.Service.NhatKyService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -25,6 +32,7 @@ import java.util.stream.Collectors;
 public class ChucVuServiceImpl implements ChucVuService {
     ChucVuRepo chucVuRepo;
     ChucVuMapper chucVuMapper;
+    NhatKyService nhatKyService;
     @Override
     public List<ChucVuResponse> getAllList() {
         return chucVuRepo.findAll().stream().map(chucVuMapper::toResponse)
@@ -43,6 +51,7 @@ public class ChucVuServiceImpl implements ChucVuService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CHUC_VU, hanhDong = HanhDongNhatKy.CREATE)
     public ChucVuResponse createChucVu(ChucVuRequest request) {
         ChucVuEntity chucVuEntity=chucVuMapper.toEntity(request);
         String tenChucVu=request.getTenChucVu().toLowerCase();

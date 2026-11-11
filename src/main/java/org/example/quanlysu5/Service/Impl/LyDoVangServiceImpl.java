@@ -4,14 +4,21 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.LyDoVangRequest;
+import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.LyDoVangResponse;
+import org.example.quanlysu5.Enum.DoiTuongNhatKy;
+import org.example.quanlysu5.Enum.HanhDongNhatKy;
+import org.example.quanlysu5.Enum.TrangThaiNhatKy;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.LyDoVangMapper;
 import org.example.quanlysu5.Module.LyDoVangEntity;
 import org.example.quanlysu5.Repo.LyDoVangRepo;
 import org.example.quanlysu5.Service.LyDoVangService;
+import org.example.quanlysu5.Service.NhatKyService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -25,6 +32,7 @@ import java.util.stream.Collectors;
 public class LyDoVangServiceImpl implements LyDoVangService {
     LyDoVangRepo LyDoVangRepo;
     LyDoVangMapper LyDoVangMapper;
+    NhatKyService nhatKyService;
     @Override
     public List<LyDoVangResponse> getAllList() {
         return LyDoVangRepo.findAll().stream().map(LyDoVangMapper::toResponse)
@@ -43,6 +51,7 @@ public class LyDoVangServiceImpl implements LyDoVangService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.LY_DO_VANG, hanhDong = HanhDongNhatKy.CREATE)
     public LyDoVangResponse createLyDoVang(LyDoVangRequest request) {
         LyDoVangEntity LyDoVangEntity=LyDoVangMapper.toEntity(request);
         LyDoVangEntity.setIsDeleted(false);

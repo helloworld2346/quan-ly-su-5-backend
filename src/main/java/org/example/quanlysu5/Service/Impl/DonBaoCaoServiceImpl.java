@@ -1,31 +1,30 @@
 package org.example.quanlysu5.Service.Impl;
 
+import jakarta.transaction.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Config.MyWebSocketHandler;
-import org.example.quanlysu5.Dto.Request.DonBaoCaoRequest;
-import org.example.quanlysu5.Dto.Request.GhiChuRequest;
-import org.example.quanlysu5.Dto.Request.ThongBaoRequest;
+import org.example.quanlysu5.Dto.Request.*;
 import org.example.quanlysu5.Dto.Response.DonBaoCao.DonBaoCaoResponse;
-import org.example.quanlysu5.Enum.CapDonVi;
-import org.example.quanlysu5.Enum.Status;
+import org.example.quanlysu5.Enum.*;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Form.DonBaoCaoForm;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.DonBaoCaoMapper;
-import org.example.quanlysu5.Module.CaTrucEntity;
-import org.example.quanlysu5.Module.DonBaoCaoEntity;
-import org.example.quanlysu5.Module.DonViEntity;
+import org.example.quanlysu5.Module.*;
 import org.example.quanlysu5.Repo.DonBaoCaoRepo;
-import org.example.quanlysu5.Service.CaTrucService;
-import org.example.quanlysu5.Service.DonBaoCaoService;
-import org.example.quanlysu5.Service.DonViService;
+import org.example.quanlysu5.Service.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -40,7 +39,11 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     DonViService donViService;
     CaTrucService caTrucService;
     MyWebSocketHandler myWebSocketHandler;
-
+    NhatKyService nhatKyService;
+    ThongBaoService thongBaoService;
+    KhungGioBaoCaoService khungGioBaoCaoService;
+    SecurityUtils securityUtils;
+    TaiKhoanService taiKhoanService;
     @Override
     public List<DonBaoCaoResponse> getAllDonBaoCaoToResponse() {
         return DonBaoCaoRepo.findAllByIsDeleted(false).stream()
@@ -59,24 +62,57 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.CREATE)
     public DonBaoCaoResponse createDonBaoCaoQuanSoNgay(DonBaoCaoRequest request, String idNguoiTao) {
 
+        DonViEntity donViEntity = donViService.getById(request.getDonVi());
+
+
+        // Mặc định là báo cáo của chính đơn vị nếu không truyền loại
+        LoaiDonBaoCao loai = request.getLoaiDonBaoCao() != null
+                ? request.getLoaiDonBaoCao()
+                : LoaiDonBaoCao.DON_VI;
+        LocalDate ngay = request.getThoiGianBaoCao().toLocalDate();
+        LocalDateTime start = ngay.atStartOfDay();
+        LocalDateTime end   = ngay.atTime(23, 59, 59);
+        if (DonBaoCaoRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(
+                donViEntity.getMaDonVi(), start, end, loai)) {
+            throw new AppException(ErrorCode.DONBAOCAO_IS_EXIST);
+        }
+
+        // Chỉ đơn vị cấp Trung đoàn mới được tạo báo cáo TONG_HOP
+        if (loai == LoaiDonBaoCao.TONG_HOP
+                && donViEntity.getCapDonVi() != CapDonVi.TRUNG_DOAN
+                && donViEntity.getCapDonVi() != CapDonVi.TIEU_DOAN
+                && donViEntity.getCapDonVi() != CapDonVi.SU_DOAN) {
+            throw new AppException(ErrorCode.BAOCAO_TONGHOP_KHONG_HOP_LE);
+        }
+
         DonBaoCaoEntity DonBaoCaoEntity = DonBaoCaoMapper.toEntity(request);
-        CaTrucEntity caTruc = caTrucService.getByThoiGian(LocalDateTime.now());
+        CaTrucEntity caTruc = caTrucService.taoCaTrucTuDongChoNgay(
+                request.getThoiGianBaoCao().toLocalDate());
         DonBaoCaoEntity.setCaTruc(caTruc);
         DonBaoCaoEntity.setCreatedAt(LocalDateTime.now());
         DonBaoCaoEntity.setIsDeleted(false);
         DonBaoCaoEntity.setNguoiTao(idNguoiTao);
-        DonBaoCaoEntity.setThoiGianBaoCao(LocalDateTime.now());
-        DonViEntity donViEntity = donViService.getById(request.getDonVi());
+        DonBaoCaoEntity.setThoiGianBaoCao(request.getThoiGianBaoCao());
+        DonBaoCaoEntity.setLoaiDonBaoCao(loai);
+
+        KhungGioBaoCaoEntity khungGio =
+                khungGioBaoCaoService.getKhungGioBanNgayTheoCap(donViEntity.getCapDonVi());
+        LocalTime gioBaoCao = request.getThoiGianBaoCao().toLocalTime();
+        if (gioBaoCao.isBefore(khungGio.getKhunggioBatdau())
+                || gioBaoCao.isAfter(khungGio.getKhunggioKetthuc())) {
+            throw new AppException(ErrorCode.BAOCAO_NGOAI_KHUNG_GIO);
+        }
         DonBaoCaoEntity.setStatus(Status.Nháp);
         DonBaoCaoEntity.setDonVi(donViEntity);
+        DonBaoCaoEntity.setChuKySo(request.getChuKySo());
         DonBaoCaoEntity = DonBaoCaoRepo.save(DonBaoCaoEntity);
         return DonBaoCaoMapper.toResponse(DonBaoCaoEntity);
     }
-
     @Override
-    public List<DonBaoCaoResponse> getAllDonBaoCaoDonViConByDonVi(String idDonVi, LocalDate ngayLoc) {
+    public List<DonBaoCaoResponse> getAllDonBaoCaoDonViConByDonVi(String idDonVi, LocalDate ngayLoc,String loaiBaoBan) {
 
         DonViEntity donViEntity = donViService.getById(idDonVi);
 
@@ -89,13 +125,29 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
 
         if (!donviCon.isEmpty()) {
             donviCon.forEach(dv -> {
-                log.warn(dv.getMaDonVi());
-                DonBaoCaoRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatus(
-                        dv.getMaDonVi(),
-                        start,
-                        end,
-                        Status.Đã_Duyệt
-                ).ifPresent(donBaoCaoEntities::add);
+                List<DonBaoCaoEntity> reports =
+                        DonBaoCaoRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                                dv.getMaDonVi(),
+                                start,
+                                end,
+                                Status.Đã_Duyệt,
+                                LoaiDonBaoCao.valueOf(loaiBaoBan)
+                        );
+
+                log.warn("Đơn vị: {}, số lượng báo cáo: {}", dv.getMaDonVi(), reports.size());
+
+                for (DonBaoCaoEntity report : reports) {
+                    log.warn(
+                            "ID={}, Loại={}, Trạng thái={}, Thời gian={}, Người tạo={}",
+                            report.getIdDonBaoCao(),
+                            report.getLoaiDonBaoCao(),
+                            report.getStatus(),
+                            report.getThoiGianBaoCao(),
+                            report.getNguoiTao()
+                    );
+                }
+
+                donBaoCaoEntities.addAll(reports);
             });
         }
 
@@ -105,12 +157,14 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
-    public DonBaoCaoResponse getAllDonBaoCaoByDonVi(String idDonVi, LocalDate ngayLoc) {
+    public DonBaoCaoResponse getAllDonBaoCaoByDonVi(String idDonVi, LocalDate ngayLoc,String loaiBaoBan) {
         LocalDateTime start = ngayLoc.atStartOfDay();
         LocalDateTime end = ngayLoc.atTime(23, 59, 59);
+        log.warn("ID ĐƠN VỊ: "+idDonVi);
 
         DonBaoCaoEntity Reports =
-                DonBaoCaoRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetween(idDonVi, start, end)
+                DonBaoCaoRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(
+                                idDonVi, start, end,LoaiDonBaoCao.valueOf(loaiBaoBan))
                         .orElseThrow(() -> new AppException(ErrorCode.DONBAOCAO_NOT_FOUND));
         return DonBaoCaoMapper.toResponse(Reports);
     }
@@ -126,10 +180,11 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     @Override
     public DonBaoCaoResponse getAllDonBaoCaoByDonViApprove(
             String idDonVi,
-            LocalDate ngayLoc) {
+            LocalDate ngayLoc,
+            String loaiBaoBan) {
 
         DonBaoCaoResponse donBaoCaoResponse =
-                getAllDonBaoCaoByDonVi(idDonVi, ngayLoc);
+                getAllDonBaoCaoByDonVi(idDonVi, ngayLoc,loaiBaoBan);
 
         return donBaoCaoResponse != null
                 && donBaoCaoResponse.getStatus() == Status.Đã_Duyệt
@@ -137,51 +192,89 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
                 : null;
     }
 
+    @Transactional
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.APPROVE)
     public DonBaoCaoResponse updateStatusApprove(String idDonBaoCao) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
+        DonViEntity donVi = donBaoCaoEntity.getDonVi();
+        DonViEntity donViCha = donVi.getDonViCha();
+
+        LocalDateTime start = donBaoCaoEntity.getThoiGianBaoCao().toLocalDate().atStartOfDay();
+        LocalDateTime end   = donBaoCaoEntity.getThoiGianBaoCao().toLocalDate().atTime(23, 59, 59);
+
         donBaoCaoEntity.setStatus(Status.Đã_Duyệt);
-        donBaoCaoEntity.setCapDuyet(donBaoCaoEntity.getDonVi().getMaDonVi());
+        donBaoCaoEntity.setCapDuyet(donVi.getMaDonVi());
         donBaoCaoEntity.setUpdatedAt(LocalDateTime.now());
+        if (donBaoCaoEntity.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI
+                && donViCha != null
+                && DonBaoCaoRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                donViCha.getMaDonVi(), start, end,
+                Status.Cần_Cập_Nhật, LoaiDonBaoCao.TONG_HOP)) {
+            donBaoCaoEntity.setGhiChu("Đã sửa");
+        }
+
+        // Nếu là báo cáo đơn vị và cha đang có báo cáo TỔNG HỢP cần cập nhật -> đánh dấu đã sửa
+
+
         DonBaoCaoRepo.save(donBaoCaoEntity);
+
+        // Đơn vị cấp cao nhất (GS003) không có cha -> gửi cho chính nó
+        String maThongBao = (donViCha != null) ? donViCha.getMaDonVi() : donVi.getMaDonVi();
+
+
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo đã được duyệt\",\"message\":\"Đơn vị %s đã nộp và được duyệt báo cáo thành công\",\"type\":\"SUCCESS\"}",
-                donBaoCaoEntity.getDonVi().getTenDonvi()
-        );
+                donVi.getTenDonvi());
         ThongBaoRequest thongBaoRequest = ThongBaoRequest.builder()
                 .loaiThongBao("SUCCESS")
-                .idMuctieu(donBaoCaoEntity.getDonVi().getMaDonVi())
-                .noiDung("Đơn vị " + donBaoCaoEntity.getDonVi().getTenDonvi() + " đã nộp và được duyệt báo cáo thành công")
+                .idMuctieu(donVi.getMaDonVi())
+                .noiDung("Đơn vị " + donVi.getTenDonvi() + " đã nộp và được duyệt báo cáo thành công")
                 .tieuDe("Báo cáo đã được duyệt")
                 .build();
         myWebSocketHandler.sendToUser(donBaoCaoEntity.getNguoiTao(), jsonMessage, thongBaoRequest);
+        myWebSocketHandler.sendToDonVi(maThongBao, jsonMessage, thongBaoRequest);
+
         String jsonMessageDonVi = String.format(
                 "{\"title\":\"Đã duyệt báo cáo\",\"message\":\"Báo cáo của đơn vị %s đã được phê duyệt và hoàn tất xử lý\",\"type\":\"SUCCESS\"}",
-                donBaoCaoEntity.getDonVi().getTenDonvi()
-        );
-
+                donVi.getTenDonvi());
         ThongBaoRequest thongBaoDonVi = ThongBaoRequest.builder()
                 .loaiThongBao("SUCCESS")
-                .idMuctieu(donBaoCaoEntity.getDonVi().getDonViCha().getMaDonVi())
+                .idMuctieu(maThongBao)
                 .tieuDe("Đã duyệt báo cáo")
-                .noiDung(
-                        "Báo cáo của đơn vị "
-                                + donBaoCaoEntity.getDonVi().getTenDonvi()
-                                + " đã được phê duyệt và hoàn tất xử lý"
-                )
+                .noiDung("Báo cáo của đơn vị " + donVi.getTenDonvi() + " đã được phê duyệt và hoàn tất xử lý")
                 .build();
-        myWebSocketHandler.sendToDonVi(donBaoCaoEntity.getDonVi().getDonViCha().getMaDonVi(), jsonMessageDonVi, thongBaoDonVi);
+        myWebSocketHandler.sendToDonVi(maThongBao, jsonMessageDonVi, thongBaoDonVi);
+
+        ThongBaoRequest thongBaoRefure = ThongBaoRequest.builder()
+                .loaiThongBao("SUCCESS")
+                .idMuctieu(donBaoCaoEntity.getNguoiTao())
+                .noiDung("Báo cáo ngày " + LocalDate.now() + " đã được duyệt")
+                .tieuDe("Báo cáo đã được duyệt")
+                .build();
+        thongBaoService.createThongBaoTaiKhoan(thongBaoRefure);
 
         return DonBaoCaoMapper.toResponse(donBaoCaoEntity);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse updateStatusWaitingApprove(String idDonBaoCao) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
-        if ((donBaoCaoEntity.getDonVi().getCapDonVi().equals(CapDonVi.TIEU_DOAN) && !donBaoCaoEntity.getDonVi().getKyhieuDonvi().matches("dbộ"))
-                || (donBaoCaoEntity.getDonVi().getCapDonVi().equals(CapDonVi.TRUNG_DOAN) && !donBaoCaoEntity.getDonVi().getKyhieuDonvi().matches("ebộ"))) {
+        DonViEntity donViCha = donBaoCaoEntity.getDonVi().getDonViCha();
+
+        LocalDateTime start = donBaoCaoEntity.getThoiGianBaoCao().toLocalDate().atStartOfDay();
+        LocalDateTime end   = donBaoCaoEntity.getThoiGianBaoCao().toLocalDate().atTime(23, 59, 59);
+        if (donBaoCaoEntity.getLoaiDonBaoCao()==LoaiDonBaoCao.TONG_HOP) {
             donBaoCaoEntity.setStatus(Status.Chờ_Duyệt);
         } else {
+            if (donBaoCaoEntity.getLoaiDonBaoCao() == LoaiDonBaoCao.DON_VI
+                    && donViCha != null
+                    && DonBaoCaoRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                    donViCha.getMaDonVi(), start, end,
+                    Status.Cần_Cập_Nhật, LoaiDonBaoCao.TONG_HOP)) {
+                donBaoCaoEntity.setGhiChu("Đã sửa");
+            }
             donBaoCaoEntity.setStatus(Status.Đã_Duyệt);
         }
         donBaoCaoEntity.setUpdatedAt(LocalDateTime.now());
@@ -201,6 +294,7 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse updateStatusWaitingDraf(String idDonBaoCao) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
         donBaoCaoEntity.setStatus(Status.Nháp);
@@ -226,18 +320,25 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.REJECT)
     public DonBaoCaoResponse updateStatusRefuse(String idDonBaoCao, GhiChuRequest ghiChuRequest) {
         DonBaoCaoEntity donBaoCaoEntity = getByIdDonBaoCao(idDonBaoCao);
         donBaoCaoEntity.setGhiChu(ghiChuRequest.getGhiChu());
         donBaoCaoEntity.setStatus(Status.Từ_Chối);
         donBaoCaoEntity.setUpdatedAt(LocalDateTime.now());
+        DonViEntity donVi = donBaoCaoEntity.getDonVi();
+
+        String maThongBao =
+                "GS003".equals(donVi.getMaDonVi())
+                        ? donVi.getMaDonVi()
+                        : donVi.getDonViCha().getMaDonVi();
         String jsonMessage = String.format(
                 "{\"title\":\"Báo cáo bị từ chối\",\"message\":\"Báo cáo của đơn vị %s đã bị từ chối. Vui lòng kiểm tra ghi chú và chỉnh sửa.\",\"type\":\"WARNING\"}",
                 donBaoCaoEntity.getDonVi().getTenDonvi()
         );
         ThongBaoRequest thongBaoRequest = ThongBaoRequest.builder()
                 .loaiThongBao("WARNING")
-                .idMuctieu(donBaoCaoEntity.getDonVi().getDonViCha().getMaDonVi())
+                .idMuctieu(maThongBao)
                 .tieuDe("Báo cáo bị từ chối")
                 .noiDung(
                         "Báo cáo của đơn vị "
@@ -246,29 +347,217 @@ public class DonBaoCaoServiceImpl implements DonBaoCaoService {
                 )
                 .build();
         myWebSocketHandler.sendToUser(donBaoCaoEntity.getNguoiTao(), jsonMessage, thongBaoRequest);
+        ThongBaoRequest thongBaoRefure = ThongBaoRequest.builder()
+                .loaiThongBao("WARN")
+                .idMuctieu(donBaoCaoEntity.getNguoiTao())
+                .noiDung("Báo cáo ngày " + LocalDate.now() + " đã bị từ chối và được trả lại")
+                .tieuDe("Báo cáo đã từ chối")
+                .build();
+        thongBaoService.createThongBaoTaiKhoan(thongBaoRefure);
 
         DonBaoCaoRepo.save(donBaoCaoEntity);
         return DonBaoCaoMapper.toResponse(donBaoCaoEntity);
     }
 
+    @Transactional
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
     public DonBaoCaoResponse updateDonBaoCao(String idDonBaoCao, DonBaoCaoForm update) {
-        DonBaoCaoEntity DonBaoCao = DonBaoCaoRepo.findById(idDonBaoCao)
-                .orElseThrow(() -> new AppException(ErrorCode.DONBAOCAO_NOT_FOUND));
-        if (!DonBaoCao.getStatus().equals(Status.Đã_Duyệt)) {
-            DonBaoCao.setStatus(Status.Nháp);
-            DonBaoCao.setGhiChu("");
-            DonBaoCaoMapper.update(DonBaoCao, update);
-            DonBaoCaoRepo.save(DonBaoCao);
+        DonBaoCaoEntity donBaoCao = DonBaoCaoRepo.findById(idDonBaoCao)
+                .orElseThrow(() -> {
+                    ghiNhatKyThatBai(idDonBaoCao);   // tách ra, ghi ở transaction riêng
+                    return new AppException(ErrorCode.DONBAOCAO_NOT_FOUND);
+                });
 
+        // Xác định trạng thái mới rõ ràng
+        if (donBaoCao.getStatus() == Status.Chờ_Duyệt) {
+            donBaoCao.setGhiChu("");
+            // giữ nguyên Chờ_Duyệt
+        } else {
+            if (donBaoCao.getStatus() == Status.Từ_Chối) {
+                donBaoCao.setGhiChu("Đã sửa");
+            }
+            donBaoCao.setStatus(Status.Nháp);
         }
-        return DonBaoCaoMapper.toResponse(DonBaoCao);
-    }
 
+        // Map phần còn lại; nhờ IGNORE nên field null trong form không xoá dữ liệu cũ
+        DonBaoCaoMapper.update(donBaoCao, update);
+        donBaoCao.setUpdatedAt(LocalDateTime.now());
+        DonBaoCaoRepo.save(donBaoCao);
+
+        return DonBaoCaoMapper.toResponse(donBaoCao);
+    }
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteDonBaoCao(String idDonBaoCao) {
         DonBaoCaoEntity DonBaoCao = DonBaoCaoRepo.findById(idDonBaoCao)
-                .orElseThrow(() -> new AppException(ErrorCode.DONBAOCAO_NOT_FOUND));
+                .orElseThrow(() -> {
+                    return new AppException(ErrorCode.DONBAOCAO_NOT_FOUND);
+                });
         DonBaoCaoRepo.deleteById(idDonBaoCao);
+    }
+    @Transactional
+    @Override
+    public DonBaoCaoResponse traBaoCao(TraBaoCaoRequest request) {
+
+        TaikhoanEntity taikhoan= taiKhoanService.getTaiKhoanById(SecurityUtils.getClaim("sub"));
+        DonViEntity DonViCha=taikhoan.getDonVi();
+        DonBaoCaoEntity tongHop =
+                DonBaoCaoRepo.findById(request.getIdDonBaoCao())
+                        .orElseThrow(() ->
+                                new AppException(
+                                        ErrorCode.DONBAOCAO_NOT_FOUND
+                                ));
+        if(DonViCha.getMaDonVi().equals(tongHop.getDonVi().getMaDonVi())){
+            throw new AppException(ErrorCode.KHONG_CO_QUYEN_TRA_BAOCAO);
+        }
+
+
+        tongHop.setStatus(Status.Cần_Cập_Nhật);
+        tongHop.setGhiChu(request.getGhiChu());
+        tongHop.setUpdatedAt(LocalDateTime.now());
+        tongHop.setChuKySo(null);
+
+        DonBaoCaoRepo.save(tongHop);
+        String jsonMessage = String.format(
+                "{\"title\":\"Báo cáo bị trả về\",\"message\":\"Báo cáo của đơn vị %s đã bị trả về. Vui lòng kiểm tra ghi chú và chỉnh sửa.\",\"type\":\"WARNING\"}",
+                tongHop.getDonVi().getMaDonVi()
+        );
+        log.warn(tongHop.getDonVi().getMaDonVi());
+        ThongBaoRequest thongBaoRequest = ThongBaoRequest.builder()
+                .loaiThongBao("WARNING")
+                .idMuctieu(tongHop.getDonVi().getMaDonVi())
+                .tieuDe("Báo cáo bị trả về")
+                .noiDung(
+                        "Báo cáo của đơn vị "
+                                + tongHop.getDonVi().getMaDonVi()
+                                + " đã bị trả về. Vui lòng xem ghi chú để bổ sung hoặc chỉnh sửa."
+                )
+                .build();
+        myWebSocketHandler.sendToDonVi(tongHop.getDonVi().getMaDonVi(), jsonMessage, thongBaoRequest);
+        thongBaoService.createThongBaoTaiKhoan(thongBaoRequest);
+
+        return DonBaoCaoMapper.toResponse(tongHop);
+    }
+
+    @Transactional
+    @Override
+    public DonBaoCaoResponse returnRepostTongHopToDraft(
+            DonBaoCaoForm update,
+            String maDonVi,
+            LocalDate ngayBaoCao    ){
+        LocalDateTime start = ngayBaoCao.atStartOfDay();
+        LocalDateTime end = ngayBaoCao.atTime(23, 59, 59);
+        DonBaoCaoEntity report =
+                DonBaoCaoRepo
+                        .findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                                maDonVi,
+                                start,
+                                end,
+                                Status.Cần_Cập_Nhật,
+                                LoaiDonBaoCao.TONG_HOP
+                        )
+                        .stream()
+                        .findFirst()
+                        .orElseThrow(() ->
+                                new AppException(
+                                        ErrorCode.DONBAOCAO_NOT_FOUND
+                                ));
+        if (report.getLoaiDonBaoCao() != LoaiDonBaoCao.TONG_HOP) {
+            throw new AppException(ErrorCode.INVALID_REPORT_TYPE);
+        }
+
+        if (report.getStatus() != Status.Cần_Cập_Nhật) {
+            throw new AppException(ErrorCode.INVALID_REPORT_STATUS);
+        }
+        DonBaoCaoMapper.update(report,update);
+        report.setGhiChu("Đã sửa");
+        report.setStatus(Status.Nháp);
+        report.setUpdatedAt(LocalDateTime.now());
+
+        DonBaoCaoRepo.save(report);
+        String jsonMessage = String.format(
+                "{\"title\":\"Báo cáo bị trả về\",\"message\":\"Báo cáo của đơn vị %s đã bị trả về. Vui lòng kiểm tra ghi chú và chỉnh sửa.\",\"type\":\"WARNING\"}",
+                report.getDonVi().getMaDonVi()
+        );
+        ThongBaoRequest thongBaoRequest = ThongBaoRequest.builder()
+                .loaiThongBao("WARNING")
+                .idMuctieu(report.getDonVi().getMaDonVi())
+                .tieuDe("Báo cáo bị trả về")
+                .noiDung(
+                        "Báo cáo của đơn vị "
+                                + report.getDonVi().getMaDonVi()
+                                + " đã bị trả về. Vui lòng xem ghi chú để bổ sung hoặc chỉnh sửa."
+                )
+                .build();
+        myWebSocketHandler.sendToDonVi(report.getDonVi().getMaDonVi(), jsonMessage, thongBaoRequest);
+        thongBaoService.createThongBaoTaiKhoan(thongBaoRequest);
+        return DonBaoCaoMapper.toResponse(report);
+    }
+
+    @Transactional
+    @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.BAO_CAO, hanhDong = HanhDongNhatKy.UPDATE)
+    public DonBaoCaoResponse returnReportToDraft(
+            String maDonVi,
+            LocalDate ngayBaoCao,
+            String lyDo
+    ) {
+        LocalDateTime start = ngayBaoCao.atStartOfDay();
+        LocalDateTime end   = ngayBaoCao.atTime(23, 59, 59);
+
+        DonViEntity donVi = donViService.getById(maDonVi);
+        DonViEntity donViCha = donVi.getDonViCha();
+        if (donViCha == null) {
+            throw new AppException(ErrorCode.DONVI_NOT_FOUND);
+        }
+        String maCha = donViCha.getMaDonVi();
+
+        // 1) Không cho trả về nếu tổng hợp của cha ĐÃ DUYỆT (đã chốt sổ)
+        boolean tongHopChaDaDuyet = DonBaoCaoRepo
+                .findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                        maCha, start, end, Status.Đã_Duyệt, LoaiDonBaoCao.TONG_HOP)
+                .stream().findFirst().isPresent();
+        if (tongHopChaDaDuyet) {
+            throw new AppException(ErrorCode.INVALID_DONBAOCAO);
+        }
+
+        // 2) Lấy báo cáo DON_VI đã duyệt của chính đơn vị (query đã lọc sẵn status + loại)
+        DonBaoCaoEntity report = DonBaoCaoRepo
+                .findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                        maDonVi, start, end, Status.Đã_Duyệt, LoaiDonBaoCao.DON_VI)
+                .stream().findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.DONBAOCAO_NOT_FOUND));
+
+        // 3) Nếu tổng hợp cha đang Từ_Chối thì mở về Cần_Cập_Nhật
+        DonBaoCaoRepo
+                .findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                        maCha, start, end, Status.Từ_Chối, LoaiDonBaoCao.TONG_HOP)
+                .stream().findFirst()
+                .ifPresent(th -> {
+                    th.setStatus(Status.Cần_Cập_Nhật);
+                    DonBaoCaoRepo.save(th);
+                });
+
+        // 4) Trả báo cáo con về Nháp
+        report.setStatus(Status.Nháp);
+        report.setGhiChu(lyDo);
+        report.setChuKySo(null);
+        report.setUpdatedAt(LocalDateTime.now());
+        DonBaoCaoRepo.save(report);
+
+        return DonBaoCaoMapper.toResponse(report);
+    }
+    @Transactional()
+    public void ghiNhatKyThatBai(String idDonBaoCao) {
+        nhatKyService.createNhatKy(NhatKyRequest.builder()
+                .doiTuong(DoiTuongNhatKy.BAO_CAO)
+                .hanhDong(HanhDongNhatKy.UPDATE)
+                .doiTuongId(idDonBaoCao)
+                .taiKhoan(SecurityUtils.getClaim("sub"))
+                .trangThai(TrangThaiNhatKy.THAT_BAI)
+                .moTa("Tài khoản " + SecurityUtils.getUsername()
+                        + " cập nhật đơn báo cáo thất bại: " + ErrorCode.DONBAOCAO_NOT_FOUND)
+                .build());
     }
 }

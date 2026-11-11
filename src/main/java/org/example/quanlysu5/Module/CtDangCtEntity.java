@@ -5,7 +5,10 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.SuperBuilder;
+import org.example.quanlysu5.Enum.LoaiDonBaoCao;
 import org.example.quanlysu5.Enum.Status;
+
+import java.time.LocalDateTime;
 
 @Entity
 @SuperBuilder
@@ -26,13 +29,29 @@ public class CtDangCtEntity extends BaseEntity{
     @Column(columnDefinition = "TEXT COMMENT 'Nội dung đột xuất'", nullable = false)
     String noiDungDotXuat;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "loai_don_bao_cao", columnDefinition = "VARCHAR(20) COMMENT 'Loại báo cáo: DON_VI hoặc TONG_HOP'")
+    LoaiDonBaoCao loaiDonBaoCao;
+
     @Column(columnDefinition = "TEXT COMMENT 'Kết quả'", nullable = false)
     String ketQua;
     @Column(name = "truc_ban_noi_vu", columnDefinition = "TEXT COMMENT 'thông tin trực ban nội vụ'")
     String trucBanNoiVu;
 
+    @Column(name = "chu_ky_so", columnDefinition = "LONGTEXT COMMENT 'ảnh chữ ký số base64'")
+    String chuKySo;
+
     @Column(name = "nguoi_tao", columnDefinition = "TEXT COMMENT 'người tạo'")
     String  nguoiTao;
+
+    @Column(name = "ten_file", columnDefinition = "VARCHAR(255) COMMENT 'Tên file tài liệu đính kèm'")
+    String tenFile;
+
+    @Column(name = "duong_dan_file", columnDefinition = "VARCHAR(512) COMMENT 'Đường dẫn file trên máy chủ'")
+    String duongDanFile;
+
+    @Column(name = "object_name", columnDefinition = "VARCHAR(512) COMMENT 'Tên object file trên storage'")
+    String objectName;
 
     @Column(name = "ghi_chu", columnDefinition = "TEXT COMMENT 'ghi chú'")
     String ghiChu;
@@ -43,6 +62,9 @@ public class CtDangCtEntity extends BaseEntity{
     @Column(columnDefinition = "TEXT COMMENT 'Kiến nghị kết quả'", nullable = false)
     String kienNghi;
 
+    @Column(name = "thoi_gian_bao_cao", columnDefinition = "DATETIME COMMENT 'thời gian báo cáo'")
+    LocalDateTime thoiGianBaoCao;
+
     @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "VARCHAR(20) COMMENT 'Trạng thái của đơn báo cáo'", nullable = false)
     @NotNull(message = "Trạng thái không được null")
@@ -51,3 +73,4 @@ public class CtDangCtEntity extends BaseEntity{
     @JoinColumn(name = "maDonVi",nullable = false)
     DonViEntity donVi;
 }
+

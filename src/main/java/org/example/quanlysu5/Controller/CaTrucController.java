@@ -31,10 +31,11 @@ public class CaTrucController {
     CaTrucService caTrucService;
 
     @GetMapping
-    public ApiResponse<List<CaTrucResponse>> getAll() {
-
+    public ApiResponse<List<CaTrucResponse>> getAll(
+            @RequestParam(required = false) LocalDate tuNgay,
+            @RequestParam(required = false) LocalDate denNgay) {
         return ApiResponse.<List<CaTrucResponse>>builder()
-                .Result(caTrucService.getAllCaTrucToResponse())
+                .Result(caTrucService.getAllCaTrucToResponse(tuNgay, denNgay))
                 .message("Lấy danh sách ca trực thành công")
                 .success(true)
                 .code(0)

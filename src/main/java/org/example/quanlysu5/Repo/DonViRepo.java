@@ -13,8 +13,9 @@ import java.util.Optional;
 @Repository
 public interface DonViRepo extends JpaRepository<DonViEntity, String>, JpaSpecificationExecutor<DonViEntity> {
     Page<DonViEntity> findAllByIsDeleted(Boolean isDeleted, Pageable pageable);
+    boolean existsByDonViCha_MaDonVi(String maDonViCha);
     List<DonViEntity> findAllByIsDeleted(Boolean isDeleted);
-    Optional<DonViEntity> findByKyhieuDonvi(String kyhieuDonvi0);
+    Optional<DonViEntity> findByKyhieuDonviAndIsDeleted(String kyhieuDonvi,boolean isDeleted);
     List<DonViEntity> findByDonViCha(DonViEntity donViCha);
     List<DonViEntity> findByDonViChaIsNull();
     //Page<UnitsEntity> findAllbyPage(Boolean isDeleted, Pageable pageable);

@@ -33,9 +33,8 @@ public class BaoBanScheduler {
 
     private final KhungGioBaoCaoRepo khungGioBaoCaoRepo;
 
-    @Scheduled(cron = "0 */15 * * * *")
+    @Scheduled(cron = "0 0 */3 * * *")
     public void checkBaoBanNgay() {
-        log.warn("hehehehehehe");
         LocalDate today = LocalDate.now();
         LocalDateTime startOfDay = today.atStartOfDay();
         LocalDateTime endOfDay = today.atTime(23, 59, 59);

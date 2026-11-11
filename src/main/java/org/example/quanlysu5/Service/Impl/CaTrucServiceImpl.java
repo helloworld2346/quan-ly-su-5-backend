@@ -5,30 +5,37 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Dto.Request.CaTrucRequest;
 import org.example.quanlysu5.Dto.Request.KhoangThoiGianRequest;
+import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Response.CaTruc.CaTrucResponse;
 import org.example.quanlysu5.Dto.Response.CanhBaoCaTrucResponse;
+import org.example.quanlysu5.Enum.DoiTuongNhatKy;
+import org.example.quanlysu5.Enum.HanhDongNhatKy;
 import org.example.quanlysu5.Enum.LoaiBaoBan;
+import org.example.quanlysu5.Enum.TrangThaiNhatKy;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Form.CaTrucForm;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.CaTrucMapper;
 import org.example.quanlysu5.Module.CaTrucEntity;
+import org.example.quanlysu5.Module.TaikhoanEntity;
 import org.example.quanlysu5.Module.TrucBanTacChienEntity;
 import org.example.quanlysu5.Module.TrucChiHuyEntity;
-import org.example.quanlysu5.Repo.CaTrucRepo;
-import org.example.quanlysu5.Repo.KhungGioBaoCaoRepo;
-import org.example.quanlysu5.Repo.TrucBanTacChienRepo;
-import org.example.quanlysu5.Repo.TrucChiHuyRepo;
+import org.example.quanlysu5.Repo.*;
 import org.example.quanlysu5.Service.CaTrucService;
+import org.example.quanlysu5.Service.NhatKyService;
 import org.example.quanlysu5.Service.TrucBanTacChienService;
 import org.example.quanlysu5.Service.TrucChiHuyService;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -38,17 +45,55 @@ import java.util.stream.Collectors;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Slf4j
 public class CaTrucServiceImpl implements CaTrucService {
+    private final TaiKhoanRepo taiKhoanRepo;
+    private final DonBaoCaoRepo donBaoCaoRepo;
     private final TrucBanTacChienRepo trucBanTacChienRepo;
     private final TrucChiHuyRepo trucChiHuyRepo;
     private final CaTrucRepo caTrucRepo;
+
     CaTrucMapper caTrucMapper;
     TrucChiHuyService trucChiHuyService;
     TrucBanTacChienService trucBanTacChienService;
     KhungGioBaoCaoRepo khungGioRepo;
-    @Override
-    public List<CaTrucResponse> getAllCaTrucToResponse() {
+    NhatKyService nhatKyService;
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private static final List<String> DANH_SACH_TINH = List.of(
+            "An Giang", "Bắc Ninh", "Cà Mau", "Cao Bằng", "Đà Nẵng",
+            "Điện Biên", "Đồng Nai", "Đồng Tháp", "Gia Lai", "Hà Nội",
+            "Hà Tĩnh", "Hải Phòng", "Hưng Yên", "Khánh Hòa", "Lai Châu",
+            "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Nghệ An", "Ninh Bình",
+            "Phú Thọ", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sơn La",
+            "Tây Ninh", "Thái Nguyên", "Thanh Hóa", "Thành phố Hồ Chí Minh",
+            "Tuyên Quang", "Vĩnh Long", "Vĩnh Phúc", "Yên Bái", "Huế"
+    );
+
+    private String taoMatKhauTinh() {
+        List<String> ds = new ArrayList<>(DANH_SACH_TINH);
+        Collections.shuffle(ds);
+
+        return ds.get(0) + " - " + ds.get(1);
+    }
+    public List<CaTrucResponse> getAllCaTrucToResponse(LocalDate tuNgay, LocalDate denNgay) {
+        if (tuNgay != null && denNgay != null) {
+            return caTrucRepo.findByNgaytrucBetweenAndIsDeletedFalse(tuNgay, denNgay)
+                    .stream().map(caTrucMapper::toResponse).collect(Collectors.toList());
+        }
         return caTrucRepo.findAllByIsDeleted(false).stream()
                 .map(caTrucMapper::toResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<CaTrucResponse> getAllCaTrucToResponse() {
+        return List.of();
+    }
+
+    @Override
+    public List<CaTrucResponse> getAllCaTrucByKhoangThoiGian(LocalDate tuNgay, LocalDate denNgay) {
+        return caTrucRepo.findByNgaytrucBetweenAndIsDeletedFalse(tuNgay, denNgay).stream()
+                .map(caTrucMapper::toResponse)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -64,6 +109,7 @@ public class CaTrucServiceImpl implements CaTrucService {
 
     @Override
     @Transactional
+    @AuditLog(doiTuong = DoiTuongNhatKy.CA_TRUC, hanhDong = HanhDongNhatKy.CREATE)
     public CaTrucResponse createCaTruc(CaTrucRequest request) {
 
         int soNgay = 0;
@@ -74,9 +120,9 @@ public class CaTrucServiceImpl implements CaTrucService {
                     soNgay,
                     khungGioRepo.findByLoaiBaoBan(
                                     LoaiBaoBan.CATRUC_CHIHUY)
-                            .orElseThrow(() ->
-                                    new AppException(
-                                            ErrorCode.TRUCCHIHUY_NOT_FOUND))
+                            .orElseThrow(() -> {
+                                return new AppException(ErrorCode.TRUCCHIHUY_NOT_FOUND);
+                            })
                             .getSoNgayTruc()
             );
         }
@@ -87,9 +133,11 @@ public class CaTrucServiceImpl implements CaTrucService {
                     soNgay,
                     khungGioRepo.findByLoaiBaoBan(
                                     LoaiBaoBan.CATRUC_BANTACCHIEN)
-                            .orElseThrow(() ->
-                                    new AppException(
-                                            ErrorCode.TRUCBANTACCHIEN_NOT_FOUND))
+                            .orElseThrow(() -> {
+
+
+                                return new AppException(ErrorCode.TRUCBANTACCHIEN_NOT_FOUND);
+                            })
                             .getSoNgayTruc()
             );
         }
@@ -112,15 +160,26 @@ public class CaTrucServiceImpl implements CaTrucService {
     }
     @Override
     public CaTrucResponse updateCaTruc(String idCaTruc, CaTrucForm update) {
-        CaTrucEntity caTruc=caTrucRepo.findById(idCaTruc).orElseThrow(()->new AppException(ErrorCode.CATRUC_NOT_FOUND));
+        CaTrucEntity caTruc=caTrucRepo.findById(idCaTruc).orElseThrow(()->{
+
+            return new AppException(ErrorCode.CATRUC_NOT_FOUND);
+        });
         caTrucMapper.update(caTruc,update);
+        TrucBanTacChienEntity trucBanTacChien=trucBanTacChienService.getByIdNguoiTruc(update.getTrucBanTacChien());
+        TrucChiHuyEntity trucChiHuy=trucChiHuyService.getByIdNguoiTruc(update.getTrucChiHuy());
+        caTruc.setTrucChiHuy(trucChiHuy);
+        caTruc.setTrucBanTacChien(trucBanTacChien);
+
         caTrucRepo.save(caTruc);
+
         return caTrucMapper.toResponse(caTruc);
     }
 
     @Override
     public void deleteCaTruc(String idCaTruc) {
-        CaTrucEntity caTruc=caTrucRepo.findById(idCaTruc).orElseThrow(()->new AppException(ErrorCode.CATRUC_NOT_FOUND));
+        CaTrucEntity caTruc=caTrucRepo.findById(idCaTruc).orElseThrow(()->{
+            return new AppException(ErrorCode.CATRUC_NOT_FOUND);
+        });
         caTrucRepo.deleteById(idCaTruc);
     }
 
@@ -179,6 +238,28 @@ public class CaTrucServiceImpl implements CaTrucService {
     public CaTrucResponse getByNgayTruc(LocalDate ngayTruc) {
         CaTrucEntity caTruc=getByThoiGian(ngayTruc.atStartOfDay());
         return caTrucMapper.toResponse(caTruc);
+    }
+
+    @Override
+    public CaTrucEntity taoCaTrucTuDongChoNgay(LocalDate ngay) {
+        // Đã có ca trực ngày này -> KHÔNG đè, trả về ca trực hiện có
+        Optional<CaTrucEntity> existing = caTrucRepo.findByNgaytruc(ngay);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        TaikhoanEntity tkentity=taiKhoanRepo.findByTenDangNhapIgnoreCaseAndIsDeleted("admin",false)
+                .orElseThrow(()->new AppException(ErrorCode.ACCOUNT_NOT_FOUND));
+
+        CaTrucEntity caTruc = new CaTrucEntity();
+        caTruc.setNgaytruc(ngay);
+        caTruc.setMatkhau(taoMatKhauTinh());
+        caTruc.setGhichu("");
+        caTruc.setIsDeleted(false);
+        // trucChiHuy / trucBanTacChien để null, phân công thủ công sau
+
+        CaTrucEntity saved = caTrucRepo.save(caTruc);
+
+        return saved;
     }
 
     private CaTrucEntity taoHoacCapNhatCaTruc(

@@ -24,6 +24,7 @@ public class DonBaoCaoForm {
     String trucBanTacChien;
     String  chiTietVang;
     String account;
+    String chuKySo;
     //ca trực dựa trên thời gian báo cáo phiếu báo cáo mà tìm đc ca trực
     String donVi;
 }

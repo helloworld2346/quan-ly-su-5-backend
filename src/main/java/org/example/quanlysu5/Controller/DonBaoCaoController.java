@@ -1,6 +1,7 @@
 package org.example.quanlysu5.Controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -8,7 +9,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.quanlysu5.Dto.ApiResponse;
 import org.example.quanlysu5.Dto.Request.DonBaoCaoRequest;
 import org.example.quanlysu5.Dto.Request.GhiChuRequest;
+import org.example.quanlysu5.Dto.Request.LoaiBaoCaoRequest;
+import org.example.quanlysu5.Dto.Request.TraBaoCaoRequest;
 import org.example.quanlysu5.Dto.Response.DonBaoCao.DonBaoCaoResponse;
+import org.example.quanlysu5.Enum.LoaiDonBaoCao;
 import org.example.quanlysu5.Form.DonBaoCaoForm;
 import org.example.quanlysu5.Service.DonBaoCaoService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -52,49 +56,55 @@ public class DonBaoCaoController {
                 .code(0)
                 .build();
     }
+
     @GetMapping("/search/DonVi/{idDonVi}/children")
     public ApiResponse<List<DonBaoCaoResponse>> getDonBaoCaoDonViConById(
             @PathVariable String idDonVi,
+            @RequestParam(required = false) LoaiDonBaoCao loaiDonBaoCao,
             @RequestParam
             @DateTimeFormat(pattern = "dd/MM/yyyy")
             LocalDate ngayLoc) {
 
         return ApiResponse.<List<DonBaoCaoResponse>>builder()
-                .Result(donBaoCaoService.getAllDonBaoCaoDonViConByDonVi(idDonVi,ngayLoc))
+                .Result(donBaoCaoService.getAllDonBaoCaoDonViConByDonVi(idDonVi, ngayLoc, loaiDonBaoCao.toString()))
                 .message("Lấy danh sách báo cáo đơn vị con thành công")
                 .success(true)
                 .code(0)
                 .build();
     }
+
     @GetMapping("/search/DonVi/{idDonVi}")
     public ApiResponse<DonBaoCaoResponse> getDonBaoCaoById(
             @PathVariable String idDonVi,
+            @RequestParam(required = false, defaultValue = "DON_VI") LoaiDonBaoCao loaiDonBaoCao,
             @RequestParam
             @DateTimeFormat(pattern = "dd/MM/yyyy")
             LocalDate ngayLoc) {
 
         return ApiResponse.<DonBaoCaoResponse>builder()
-                .Result(donBaoCaoService.getAllDonBaoCaoByDonVi(idDonVi,ngayLoc))
+                .Result(donBaoCaoService.getAllDonBaoCaoByDonVi(idDonVi, ngayLoc, loaiDonBaoCao.name()))
                 .message("Lấy thông tin đơn báo cáo thành công")
                 .success(true)
                 .code(0)
                 .build();
     }
+
     @GetMapping("/don-bao-cao/search")
     public ApiResponse<List<DonBaoCaoResponse>> searchBaoCao(
             @RequestParam String idDonVi,
             @RequestParam LocalDate start,
             @RequestParam LocalDate end
-    ){
+    ) {
         return ApiResponse.<List<DonBaoCaoResponse>>builder()
                 .success(true)
                 .code(0)
                 .message("Duyệt đơn báo cáo thành công")
                 .Result(
-                        donBaoCaoService.getAllDonBaoCaoByDonViVaKhoangThoiGian(idDonVi,start,end)
+                        donBaoCaoService.getAllDonBaoCaoByDonViVaKhoangThoiGian(idDonVi, start, end)
                 )
                 .build();
     }
+
     @PutMapping("/approve/{idDonBaoCao}")
     public ApiResponse<DonBaoCaoResponse> approveDonBaoCao(
             @PathVariable String idDonBaoCao) {
@@ -118,19 +128,21 @@ public class DonBaoCaoController {
                 .code(0)
                 .message("Từ chối đơn báo cáo thành công")
                 .Result(
-                        donBaoCaoService.updateStatusRefuse(idDonBaoCao,ghiChuRequest)
+                        donBaoCaoService.updateStatusRefuse(idDonBaoCao, ghiChuRequest)
                 )
                 .build();
     }
+
     @GetMapping("/search/DonVi/{idDonVi}/Status/Approvel")
     public ApiResponse<DonBaoCaoResponse> getDonBaoCaoByIdApprove(
             @PathVariable String idDonVi,
+            @RequestParam(required = false) LoaiDonBaoCao loaiDonBaoCao,
             @RequestParam
             @DateTimeFormat(pattern = "dd/MM/yyyy")
             LocalDate ngayLoc) {
 
         return ApiResponse.<DonBaoCaoResponse>builder()
-                .Result(donBaoCaoService.getAllDonBaoCaoByDonViApprove(idDonVi,ngayLoc))
+                .Result(donBaoCaoService.getAllDonBaoCaoByDonViApprove(idDonVi, ngayLoc, loaiDonBaoCao.toString()))
                 .message("Lấy thông tin đơn báo cáo thành công")
                 .success(true)
                 .code(0)
@@ -147,7 +159,7 @@ public class DonBaoCaoController {
 
         String scope = jwt.getClaim("sub");
         return ApiResponse.<DonBaoCaoResponse>builder()
-                .Result(donBaoCaoService.createDonBaoCaoQuanSoNgay(request,scope))
+                .Result(donBaoCaoService.createDonBaoCaoQuanSoNgay(request, scope))
                 .message("Tạo đơn báo cáo thành công")
                 .success(true)
                 .code(0)
@@ -200,5 +212,57 @@ public class DonBaoCaoController {
                 .success(true)
                 .code(0)
                 .build();
+    }
+
+    @PutMapping("/draft/{maDonVi}")
+    public ApiResponse<DonBaoCaoResponse> returnToDraft(
+            @PathVariable String maDonVi,
+            @RequestParam String lyDo,
+            @RequestParam
+            @DateTimeFormat(pattern = "dd/MM/yyyy")
+            LocalDate ngayLoc
+    ) {
+        return ApiResponse.<DonBaoCaoResponse>builder()
+                .success(true)
+                .code(0)
+                .message("Đã trả báo cáo về Nháp")
+                .Result(
+                        donBaoCaoService.returnReportToDraft(
+                                maDonVi,
+                                ngayLoc,
+                                lyDo
+                        )
+                )
+                .build();
+    }
+
+    @PutMapping("/return")
+    public ApiResponse<DonBaoCaoResponse> traBaoCao(
+            @Valid @RequestBody TraBaoCaoRequest request
+    ) {
+
+        return ApiResponse.<DonBaoCaoResponse>builder()
+                .success(true)
+                .code(0)
+                .Result(donBaoCaoService.traBaoCao(request))
+                .message("Đã trả báo cáo về đơn vị để cập nhật")
+                .build();
+    }
+
+    @PutMapping("/returnTonghop/{maDonVi}")
+    public ApiResponse<DonBaoCaoResponse> returnRepostTongHopToDraft(
+            @PathVariable String maDonVi,
+            @RequestParam
+            @DateTimeFormat(pattern = "dd/MM/yyyy")
+            LocalDate ngayBaoCao,
+            @RequestBody DonBaoCaoForm update) {
+
+        return ApiResponse.<DonBaoCaoResponse>builder()
+                .Result(donBaoCaoService.returnRepostTongHopToDraft(update, maDonVi, ngayBaoCao))
+                .message("Trả báo cáo tổng hợp về nháp thành công")
+                .success(true)
+                .code(0)
+                .build();
+
     }
 }

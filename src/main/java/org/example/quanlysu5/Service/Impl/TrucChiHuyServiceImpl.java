@@ -5,16 +5,23 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
+import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Request.TrucChiHuyRequest;
 import org.example.quanlysu5.Dto.Response.TrucChiHuy.TrucChiHuyResponse;
+import org.example.quanlysu5.Enum.DoiTuongNhatKy;
+import org.example.quanlysu5.Enum.HanhDongNhatKy;
+import org.example.quanlysu5.Enum.TrangThaiNhatKy;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Form.TrucChiHuyForm;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.TrucChiHuyMapper;
 import org.example.quanlysu5.Module.CaTrucEntity;
 import org.example.quanlysu5.Module.TrucChiHuyEntity;
 import org.example.quanlysu5.Repo.CaTrucRepo;
 import org.example.quanlysu5.Repo.TrucChiHuyRepo;
+import org.example.quanlysu5.Service.NhatKyService;
 import org.example.quanlysu5.Service.TrucChiHuyService;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +39,7 @@ public class TrucChiHuyServiceImpl implements TrucChiHuyService {
     private final TrucChiHuyRepo TrucChiHuyRepo;
     TrucChiHuyMapper TrucChiHuyMapper;
     CaTrucRepo caTrucRepo;
+    NhatKyService nhatKyService;
 
     @Override
     public List<TrucChiHuyResponse> getAllTrucChiHuyToResponse() {
@@ -57,6 +65,7 @@ public class TrucChiHuyServiceImpl implements TrucChiHuyService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_CHI_HUY, hanhDong = HanhDongNhatKy.CREATE)
     public TrucChiHuyResponse createNguoiTruc(TrucChiHuyRequest TrucChiHuyRequest) {
         TrucChiHuyEntity TrucChiHuy=TrucChiHuyMapper.toEntity(TrucChiHuyRequest);
         TrucChiHuy.setIsDeleted(false);
@@ -64,11 +73,12 @@ public class TrucChiHuyServiceImpl implements TrucChiHuyService {
         if(TrucChiHuyRepo.findBySodienthoaiAndTenNguoitrucAndIsDeleted(TrucChiHuy.getSodienthoai(),TrucChiHuy.getTenNguoitruc(),false)==null){
             throw new AppException(ErrorCode.TRUCCHIHUY_IS_EXIST);
         }
-
-        return TrucChiHuyMapper.toResponse(TrucChiHuyRepo.save(TrucChiHuy));
+        TrucChiHuyRepo.save(TrucChiHuy);
+        return TrucChiHuyMapper.toResponse(TrucChiHuy);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_CHI_HUY, hanhDong = HanhDongNhatKy.UPDATE)
     public TrucChiHuyResponse updateNguoiTruc(String idNguoiTruc, TrucChiHuyForm update) {
 
         if(TrucChiHuyRepo.findBySodienthoaiAndTenNguoitrucAndIsDeleted(update.getSodienthoai(),update.getTenNguoitruc(),false)!=null){
@@ -103,10 +113,14 @@ public class TrucChiHuyServiceImpl implements TrucChiHuyService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.TRUC_CHI_HUY, hanhDong = HanhDongNhatKy.DELETE)
     public void deleteNguoiTruc(String idNguoiTruc) {
         TrucChiHuyEntity TrucChiHuy=TrucChiHuyRepo.findById(idNguoiTruc)
-                .orElseThrow(()->new AppException(ErrorCode.TRUCCHIHUY_NOT_FOUND));
+                .orElseThrow(()->{
+                    return new AppException(ErrorCode.TRUCCHIHUY_NOT_FOUND);
+                });
         TrucChiHuy.setIsDeleted(true);
         TrucChiHuyRepo.save(TrucChiHuy);
+
     }
 }

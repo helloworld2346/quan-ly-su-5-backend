@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.example.quanlysu5.Data.DaiDoiTrucThuocSuData;
-import org.example.quanlysu5.Data.PhongBanTrucThuocSuData;
 import org.example.quanlysu5.Data.TieuDoan14.TieuDoan14Data;
 import org.example.quanlysu5.Data.TieuDoan15.TieuDoan15Data;
 import org.example.quanlysu5.Data.TieuDoan16.TieuDoan16Data;
@@ -27,24 +26,27 @@ import org.example.quanlysu5.Data.TrungDoan5.TieuDoan5E5Data;
 import org.example.quanlysu5.Data.TrungDoan5.TieuDoan6E5Data;
 import org.example.quanlysu5.Data.TrungDoan5.TrungDoan5Data;
 import org.example.quanlysu5.Data.TrungDoanTrucThuocSuData;
+import org.example.quanlysu5.Dto.Request.KhungGioBaoCaoRequest;
 import org.example.quanlysu5.Enum.CapDonVi;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Hepler.DataInitializer;
-import org.example.quanlysu5.Module.DonViEntity;
-import org.example.quanlysu5.Module.TaikhoanEntity;
-import org.example.quanlysu5.Module.VaiTroEntity;
+import org.example.quanlysu5.Module.*;
 import org.example.quanlysu5.Repo.DonViRepo;
 import org.example.quanlysu5.Repo.TaiKhoanRepo;
 import org.example.quanlysu5.Repo.VaiTroRepo;
+import org.example.quanlysu5.Service.CaTrucService;
 import org.example.quanlysu5.Service.DonViService;
+import org.example.quanlysu5.Service.KhungGioBaoCaoService;
 import org.example.quanlysu5.Service.VaiTroService;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.HashSet;
 
@@ -57,11 +59,23 @@ public class ApplicationInitConfig {
 
     @Bean
     ApplicationRunner applicationRunner(TaiKhoanRepo taiKhoanRepository, VaiTroRepo vaiTroRepository, TaiKhoanRepo taiKhoanRepo,
-                                        DonViRepo donViRepo, DonViService donViService, VaiTroService vaiTroService, DataInitializer dataInitializer) {
+                                        DonViRepo donViRepo, CaTrucService caTrucService, DonViService donViService, KhungGioBaoCaoService khungGioBaoCaoService, VaiTroService vaiTroService, DataInitializer dataInitializer) {
         return args -> {
-            // Initial data setup
-            if (taiKhoanRepository.findByTenDangNhapIgnoreCase("admin").isEmpty()) {
+            LocalDate today = LocalDate.now();
+            caTrucService.taoCaTrucTuDongChoNgay(today);
 
+
+            // Initial data setup
+            if (taiKhoanRepository.findByTenDangNhapIgnoreCaseAndIsDeleted("admin",false).isEmpty()) {
+                for (CapDonVi cap : CapDonVi.values()) {
+                    KhungGioBaoCaoRequest khungGioBaoBanNgay = KhungGioBaoCaoRequest.builder()
+                            .capDonVi(cap)
+                            .khunggioBatdau(LocalTime.parse("06:30:00"))
+                            .khunggioKetthuc(LocalTime.parse("21:30:00"))
+                            .soNgayTruc(1)
+                            .build();
+                    khungGioBaoCaoService.createKhungGioBanNgay(khungGioBaoBanNgay);
+                }
                 VaiTroEntity vaiTro =
                         vaiTroRepository.findByTenVaiTro("Quản Trị Viên")
                                 .orElseGet(() -> {
@@ -77,6 +91,22 @@ public class ApplicationInitConfig {
 
                                     return vaiTroRepository.save(role);
                                 });
+                KhungGioBaoCaoRequest khungGioBaoCaoTrucChiHuy= KhungGioBaoCaoRequest.builder()
+                        .khunggioBatdau(LocalTime.parse("00:00:00"))
+                        .khunggioKetthuc(LocalTime.parse("00:00:00"))
+                        .soNgayTruc(1)
+                        .build();
+                KhungGioBaoCaoRequest khungGioBaoCaoTrucBanTacChien=KhungGioBaoCaoRequest.builder()
+                        .khunggioBatdau(LocalTime.parse("00:00:00"))
+                        .khunggioKetthuc(LocalTime.parse("00:00:00"))
+                        .soNgayTruc(1)
+                        .build();
+                khungGioBaoCaoService.createKhungGioBanChiHuy(khungGioBaoCaoTrucChiHuy);
+                khungGioBaoCaoService.createKhungGioBanTacChien(khungGioBaoCaoTrucBanTacChien);
+
+                // Seed khung giờ báo ban ngày cho TỪNG cấp đơn vị (khung giờ mẫu 06:30 - 07:30)
+
+
 
                 TaikhoanEntity user = TaikhoanEntity.builder()
                         .tenTaiKhoan("admin")
@@ -116,75 +146,71 @@ public class ApplicationInitConfig {
                                 Su5.getMaDonVi()
                         )
                 );
-                dataInitializer.saveAll(
-                        PhongBanTrucThuocSuData.getData(
-                                Su5.getMaDonVi()
-                        )
-                );
-                DonViEntity trungdoan4=donViRepo.findByKyhieuDonvi("e4")
+
+                DonViEntity trungdoan4=donViRepo.findByKyhieuDonviAndIsDeleted("e4",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TrungDoan4Data.getData(trungdoan4.getMaDonVi()));
-                DonViEntity tieudoan1=donViRepo.findByKyhieuDonvi("d1-e4")
+                DonViEntity tieudoan1=donViRepo.findByKyhieuDonviAndIsDeleted("d1-e4",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan1E4Data.getData(tieudoan1.getMaDonVi()));
-                DonViEntity tieudoan2=donViRepo.findByKyhieuDonvi("d2-e4")
+                DonViEntity tieudoan2=donViRepo.findByKyhieuDonviAndIsDeleted("d2-e4",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan2E4Data.getData(tieudoan2.getMaDonVi()));
-                DonViEntity tieudoan3=donViRepo.findByKyhieuDonvi("d3-e4")
+                DonViEntity tieudoan3=donViRepo.findByKyhieuDonviAndIsDeleted("d3-e4",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan3E4Data.getData(tieudoan3.getMaDonVi()));
 
-                DonViEntity trungdoan5=donViRepo.findByKyhieuDonvi("e5")
+                DonViEntity trungdoan5=donViRepo.findByKyhieuDonviAndIsDeleted("e5",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TrungDoan5Data.getData(trungdoan5.getMaDonVi()));
-                DonViEntity tieudoan4=donViRepo.findByKyhieuDonvi("d4-e5")
+                DonViEntity tieudoan4=donViRepo.findByKyhieuDonviAndIsDeleted("d4-e5",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan4E5Data.getData(tieudoan4.getMaDonVi()));
-                DonViEntity tieudoan5=donViRepo.findByKyhieuDonvi("d5-e5")
+                DonViEntity tieudoan5=donViRepo.findByKyhieuDonviAndIsDeleted("d5-e5",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan5E5Data.getData(tieudoan5.getMaDonVi()));
-                DonViEntity tieudoan6=donViRepo.findByKyhieuDonvi("d6-e5")
+                DonViEntity tieudoan6=donViRepo.findByKyhieuDonviAndIsDeleted("d6-e5",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan6E5Data.getData(tieudoan6.getMaDonVi()));
 
-                DonViEntity trungdoan271=donViRepo.findByKyhieuDonvi("e271")
+                DonViEntity trungdoan271=donViRepo.findByKyhieuDonviAndIsDeleted("e271",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TrungDoan271Data.getData(trungdoan271.getMaDonVi()));
-                DonViEntity tieudoan7=donViRepo.findByKyhieuDonvi("d7-e271")
+                DonViEntity tieudoan7=donViRepo.findByKyhieuDonviAndIsDeleted("d7-e271",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan7E271Data.getData(tieudoan7.getMaDonVi()));
-                DonViEntity tieudoan8=donViRepo.findByKyhieuDonvi("d8-e271")
+                DonViEntity tieudoan8=donViRepo.findByKyhieuDonviAndIsDeleted("d8-e271",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan8E271Data.getData(tieudoan8.getMaDonVi()));
-                DonViEntity tieudoan9=donViRepo.findByKyhieuDonvi("d9-e271")
+                DonViEntity tieudoan9=donViRepo.findByKyhieuDonviAndIsDeleted("d9-e271",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan9E271Data.getData(tieudoan9.getMaDonVi()));
 
-                DonViEntity tieudoan14=donViRepo.findByKyhieuDonvi("d14")
+                DonViEntity tieudoan14=donViRepo.findByKyhieuDonviAndIsDeleted("d14",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan14Data.getData(tieudoan14.getMaDonVi()));
 
-                DonViEntity tieudoan15=donViRepo.findByKyhieuDonvi("d15")
+                DonViEntity tieudoan15=donViRepo.findByKyhieuDonviAndIsDeleted("d15",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan15Data.getData(tieudoan15.getMaDonVi()));
 
-                DonViEntity tieudoan16=donViRepo.findByKyhieuDonvi("d16")
+                DonViEntity tieudoan16=donViRepo.findByKyhieuDonviAndIsDeleted("d16",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan16Data.getData(tieudoan16.getMaDonVi()));
 
-                DonViEntity tieudoan17=donViRepo.findByKyhieuDonvi("d17")
+                DonViEntity tieudoan17=donViRepo.findByKyhieuDonviAndIsDeleted("d17",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan17Data.getData(tieudoan17.getMaDonVi()));
 
-                DonViEntity tieudoan18=donViRepo.findByKyhieuDonvi("d18")
+                DonViEntity tieudoan18=donViRepo.findByKyhieuDonviAndIsDeleted("d18",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan18Data.getData(tieudoan18.getMaDonVi()));
 
-                DonViEntity tieudoan24=donViRepo.findByKyhieuDonvi("d24")
+                DonViEntity tieudoan24=donViRepo.findByKyhieuDonviAndIsDeleted("d24",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan24Data.getData(tieudoan24.getMaDonVi()));
 
-                DonViEntity tieudoan25=donViRepo.findByKyhieuDonvi("d25")
+                DonViEntity tieudoan25=donViRepo.findByKyhieuDonviAndIsDeleted("d25",true)
                         .orElseThrow(()->new AppException(ErrorCode.DONVI_NOT_FOUND));
                 dataInitializer.saveAll(TieuDoan25Data.getData(tieudoan25.getMaDonVi()));
 

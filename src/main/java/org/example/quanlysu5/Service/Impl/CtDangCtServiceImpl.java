@@ -4,16 +4,19 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.example.quanlysu5.Config.AuditLog;
 import org.example.quanlysu5.Config.MyWebSocketHandler;
 import org.example.quanlysu5.Dto.Request.CtDangCtRequest;
 import org.example.quanlysu5.Dto.Request.GhiChuRequest;
+import org.example.quanlysu5.Dto.Request.NhatKyRequest;
 import org.example.quanlysu5.Dto.Request.ThongBaoRequest;
 import org.example.quanlysu5.Dto.Response.CtDangCt.CtDangCtResponse;
-import org.example.quanlysu5.Enum.CapDonVi;
-import org.example.quanlysu5.Enum.Status;
+import org.example.quanlysu5.Enum.*;
 import org.example.quanlysu5.Exception.AppException;
 import org.example.quanlysu5.Exception.ErrorCode;
 import org.example.quanlysu5.Form.CtDangCtForm;
+import org.example.quanlysu5.Hepler.LocalStorage;
+import org.example.quanlysu5.Hepler.SecurityUtils;
 import org.example.quanlysu5.Mapper.CtDangCtMapper;
 import org.example.quanlysu5.Module.CtDangCtEntity;
 import org.example.quanlysu5.Module.DonBaoCaoEntity;
@@ -21,11 +24,16 @@ import org.example.quanlysu5.Module.DonViEntity;
 import org.example.quanlysu5.Repo.CtDangCtRepo;
 import org.example.quanlysu5.Service.CtDangCtService;
 import org.example.quanlysu5.Service.DonViService;
+import org.example.quanlysu5.Service.NhatKyService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -37,22 +45,43 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     CtDangCtMapper ctDangCtMapper;
     CtDangCtRepo ctDangCtRepo;
     DonViService donViService;
+    NhatKyService nhatKyService;
+    LocalStorage localStorage;
     MyWebSocketHandler myWebSocketHandler;
+
+    @lombok.experimental.NonFinal
+    @Value("${storage.base-url}")
+    private String baseUrl;
     @Override
-    public List<CtDangCtResponse> getAllByDonViCha(String idDonViCha) {
-        DonViEntity donViCha=donViService.getById(idDonViCha);
-        List<CtDangCtEntity> ctEntities=new ArrayList<CtDangCtEntity>();
-        if(donViCha.getDonViCon()!=null){
-            donViCha.getDonViCon().forEach(donViCon->{
-                CtDangCtEntity ctDangCtEntity=ctDangCtRepo.findByDonVi_MaDonVi(donViCon.getMaDonVi())
-                        .orElseThrow(()->new AppException(ErrorCode.CTDANGCT_NOT_FOUND));
-                ctEntities.add(ctDangCtEntity);
-            });
+    public List<CtDangCtResponse> getAllByDonViCha(String idDonViCha, LocalDate ngayLoc) {
+
+        DonViEntity donViCha = donViService.getById(idDonViCha);
+
+        LocalDateTime start = ngayLoc.atStartOfDay();
+        LocalDateTime end = ngayLoc.atTime(23, 59, 59);
+
+        List<CtDangCtEntity> ctEntities = new ArrayList<>();
+
+        if (donViCha.getDonViCon() == null || donViCha.getDonViCon().isEmpty()) {
+            return Collections.emptyList();
         }
-        
+
+        for (DonViEntity donViCon : donViCha.getDonViCon()) {
+            if ("pct".equalsIgnoreCase(donViCon.getKyhieuDonvi())) {
+                continue;
+            }
+
+            ctDangCtRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
+                    donViCon.getMaDonVi(),
+                    start,
+                    end,
+                    Status.Đã_Duyệt,
+                    LoaiDonBaoCao.DON_VI).ifPresent(ctEntities::add);
+        }
+
         return ctEntities.stream()
                 .map(ctDangCtMapper::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -62,11 +91,43 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
+    // thêm vào danh sách field inject của class
+
     @Override
-    public CtDangCtResponse create(CtDangCtRequest request,String idNguoiTao) {
-        CtDangCtEntity ctDangCtEntity=ctDangCtMapper.toEntity(request);
-        DonViEntity donViEntity=donViService.getById(request.getDonVi());
-        ctDangCtEntity.setCreatedAt(LocalDateTime.now());
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.CREATE)
+    public CtDangCtResponse create(CtDangCtRequest request, String idNguoiTao, MultipartFile file) {
+        CtDangCtEntity ctDangCtEntity = ctDangCtMapper.toEntity(request);
+        DonViEntity donViEntity = donViService.getById(request.getDonVi());
+
+        LoaiDonBaoCao loai = request.getLoaiDonBaoCao() != null
+                ? request.getLoaiDonBaoCao()
+                : LoaiDonBaoCao.DON_VI;
+        LocalDate ngay = request.getThoiGianBaoCao().toLocalDate();
+        LocalDateTime start = ngay.atStartOfDay();
+        LocalDateTime end   = ngay.atTime(23, 59, 59);
+        if (ctDangCtRepo.existsByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(
+                donViEntity.getMaDonVi(), start, end, loai)) {
+            throw new AppException(ErrorCode.DONBAOCAO_IS_EXIST);
+        }
+        if (loai == LoaiDonBaoCao.TONG_HOP
+                && donViEntity.getCapDonVi() != CapDonVi.SU_DOAN
+                && donViEntity.getCapDonVi() != CapDonVi.TRUNG_DOAN
+                && donViEntity.getCapDonVi() != CapDonVi.TIEU_DOAN
+                && (donViEntity.getCapDonVi() != CapDonVi.BAN && !"BCT".equals(donViEntity.getKyhieuDonvi()))
+                && (donViEntity.getCapDonVi() != CapDonVi.PHONG && !"pct".equals(donViEntity.getKyhieuDonvi()))
+        ) {
+            throw new AppException(ErrorCode.BAOCAO_TONGHOP_KHONG_HOP_LE);
+        }
+
+        if (file != null && !file.isEmpty()) {
+            String objectName = localStorage.store(file);
+            ctDangCtEntity.setTenFile(file.getOriginalFilename());
+            ctDangCtEntity.setDuongDanFile(baseUrl + "/" + objectName);
+            ctDangCtEntity.setObjectName(objectName); // thêm dòng này
+        }
+
+        ctDangCtEntity.setLoaiDonBaoCao(loai);
+        ctDangCtEntity.setCreatedAt(request.getThoiGianBaoCao());
         ctDangCtEntity.setDonVi(donViEntity);
         ctDangCtEntity.setNguoiTao(idNguoiTao);
         ctDangCtEntity.setStatus(Status.Nháp);
@@ -74,18 +135,22 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         ctDangCtRepo.save(ctDangCtEntity);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
-
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse update(CtDangCtForm update, String idCtDangCt) {
         CtDangCtEntity ctDangCtEntity=getById(idCtDangCt);
         ctDangCtMapper.update(ctDangCtEntity,update);
-        ctDangCtEntity.setStatus(Status.Nháp);
+        if (!ctDangCtEntity.getStatus().equals(Status.Chờ_Duyệt)) {
+            ctDangCtEntity.setStatus(Status.Nháp);
+        }else{
+            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
+        }
         ctDangCtRepo.save(ctDangCtEntity);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
     @Override
-    public List<CtDangCtResponse> getAllCtDangCtDonViConByDonVi(String idDonVi, LocalDate ngayLoc) {
+    public List<CtDangCtResponse> getAllCtDangCtDonViConByDonVi(String idDonVi, LocalDate ngayLoc,String loaiDonBaoCao) {
 
         DonViEntity donViEntity = donViService.getById(idDonVi);
 
@@ -99,11 +164,12 @@ public class CtDangCtServiceImpl implements CtDangCtService {
         if (!donviCon.isEmpty()) {
             donviCon.forEach(dv -> {
                 log.warn(dv.getMaDonVi());
-                ctDangCtRepo.findByDonVi_MaDonViAndCreatedAtBetweenAndStatus(
+                ctDangCtRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(
                         dv.getMaDonVi(),
                         start,
                         end,
-                        Status.Đã_Duyệt
+                        Status.Đã_Duyệt,
+                        LoaiDonBaoCao.valueOf(loaiDonBaoCao)
                 ).ifPresent(ctDangCtEntities::add);
             });
         }
@@ -114,29 +180,31 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
-    public CtDangCtResponse getAllCtDangCtByDonVi(String idDonVi, LocalDate ngayLoc) {
+    public CtDangCtResponse getAllCtDangCtByDonVi(String idDonVi, LocalDate ngayLoc,String loaiBaoBan) {
         LocalDateTime start = ngayLoc.atStartOfDay();
         LocalDateTime end = ngayLoc.atTime(23, 59, 59);
-
+        log.warn("start: "+start);
+        log.warn("end: "+end);
         CtDangCtEntity Reports =
-                ctDangCtRepo.findByDonVi_MaDonViAndCreatedAtBetween(idDonVi, start, end)
-                        .orElseThrow(() -> new AppException(ErrorCode.CTDANGCT_NOT_FOUND));
-        return ctDangCtMapper.toResponse(Reports);    }
+                ctDangCtRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndLoaiDonBaoCao(idDonVi, start, end,LoaiDonBaoCao.valueOf(loaiBaoBan))
+                        .orElseThrow(()->new AppException(ErrorCode.CTDANGCT_NOT_FOUND));
+        return ctDangCtMapper.toResponse(Reports);
+    }
 
     @Override
     public List<CtDangCtResponse> getAllCtDangCtByDonViVaKhoangThoiGian(String idDonVi, LocalDate start, LocalDate end) {
-        List<CtDangCtEntity> ctDangCtEntity = ctDangCtRepo.findAllByDonVi_MaDonViAndCreatedAtBetween(idDonVi, start.atStartOfDay(), end.atTime(23, 59, 59));
+        List<CtDangCtEntity> ctDangCtEntity = ctDangCtRepo.findAllByDonVi_MaDonViAndThoiGianBaoCaoBetween(idDonVi, start.atStartOfDay(), end.atTime(23, 59, 59));
 
         return ctDangCtEntity.stream().map(ctDangCtMapper::toResponse).collect(Collectors.toList());
     }
 
     @Override
-    public CtDangCtResponse getAllCtDangCtoByDonViApprove(String idDonVi, LocalDate ngayLoc) {
+    public CtDangCtResponse getAllCtDangCtoByDonViApprove(String idDonVi, LocalDate ngayLoc,String loaiDonBaoCao) {
         LocalDateTime start = ngayLoc.atStartOfDay();
         LocalDateTime end = ngayLoc.atTime(23, 59, 59);
 
         CtDangCtEntity Reports =
-                ctDangCtRepo.findByDonVi_MaDonViAndCreatedAtBetweenAndStatus(idDonVi, start, end,Status.Đã_Duyệt)
+                ctDangCtRepo.findByDonVi_MaDonViAndThoiGianBaoCaoBetweenAndStatusAndLoaiDonBaoCao(idDonVi, start, end,Status.Đã_Duyệt,LoaiDonBaoCao.valueOf(loaiDonBaoCao))
                         .orElseThrow(() -> new AppException(ErrorCode.CTDANGCT_NOT_FOUND));
         return ctDangCtMapper.toResponse(Reports);
     }
@@ -153,6 +221,7 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.APPROVE)
     public CtDangCtResponse updateStatusApprove(String id) {
         CtDangCtEntity ctDangCtEntity = getById(id);
         ctDangCtEntity.setStatus(Status.Đã_Duyệt);
@@ -173,17 +242,20 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                                 + " đã được phê duyệt và hoàn tất xử lý"
                 )
                 .build();
+        log.warn("Test: "+ctDangCtEntity.getDonVi().getDonViCha().getMaDonVi());
         myWebSocketHandler.sendToDonVi(ctDangCtEntity.getDonVi().getDonViCha().getMaDonVi(), jsonMessageDonVi, thongBaoDonVi);
 
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse updateStatusWaitingApprove(String id) {
         CtDangCtEntity ctDangCtEntity=getById(id);
-        if ((ctDangCtEntity.getDonVi().getCapDonVi().equals(CapDonVi.TIEU_DOAN) && !ctDangCtEntity.getDonVi().getKyhieuDonvi().matches("dbộ"))
-                || (ctDangCtEntity.getDonVi().getCapDonVi().equals(CapDonVi.TRUNG_DOAN) && !ctDangCtEntity.getDonVi().getKyhieuDonvi().matches("ebộ"))) {
-            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
+        if (ctDangCtEntity.getLoaiDonBaoCao() == LoaiDonBaoCao.TONG_HOP
+                && !"pct".equals(ctDangCtEntity.getDonVi().getKyhieuDonvi())
+                && !"BCT".equals(ctDangCtEntity.getDonVi().getKyhieuDonvi())
+        ) {            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
         } else {
             ctDangCtEntity.setStatus(Status.Đã_Duyệt);
         }
@@ -199,11 +271,22 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                 .noiDung("Đơn vị " + ctDangCtEntity.getDonVi().getTenDonvi() + " đã nộp báo cao Công tác đảng, Chính trị")
                 .tieuDe("Báo cáo đã nộp")
                 .build();
-        myWebSocketHandler.sendToDonVi(ctDangCtEntity.getDonVi().getMaDonVi(), jsonMessage, thongBaoRequest);
+        DonViEntity donVi = ctDangCtEntity.getDonVi();
+        DonViEntity donViCha = donVi.getDonViCha();
+
+        if ((donViCha != null && "GS003".equals(donViCha.getMaDonVi()))
+                || "GS003".equals(donVi.getMaDonVi())) {
+            DonViEntity pct   = donViService.getByKyHieuDonVi("pct");
+            DonViEntity tb_f5 = donViService.getByKyHieuDonVi("CH/f");
+            myWebSocketHandler.sendToDonVi(pct.getMaDonVi(), jsonMessage, thongBaoRequest);
+            myWebSocketHandler.sendToDonVi(tb_f5.getMaDonVi(), jsonMessage, thongBaoRequest);
+        }
+        myWebSocketHandler.sendToDonVi(donVi.getMaDonVi(), jsonMessage, thongBaoRequest);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
     public CtDangCtResponse updateStatusWaitingDraf(String id) {
         CtDangCtEntity ctDangCtEntity = getById(id);
         ctDangCtEntity.setStatus(Status.Nháp);
@@ -229,6 +312,7 @@ public class CtDangCtServiceImpl implements CtDangCtService {
     }
 
     @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.REJECT)
     public CtDangCtResponse updateStatusRefuse(String id, GhiChuRequest ghichu) {
         CtDangCtEntity ctDangCtEntity = getById(id);
         ctDangCtEntity.setGhiChu(ghichu.getGhiChu());
@@ -250,6 +334,36 @@ public class CtDangCtServiceImpl implements CtDangCtService {
                 .build();
         myWebSocketHandler.sendToUser(ctDangCtEntity.getNguoiTao(), jsonMessage, thongBaoRequest);
 
+        ctDangCtRepo.save(ctDangCtEntity);
+        return ctDangCtMapper.toResponse(ctDangCtEntity);
+    }
+
+    @Override
+    @AuditLog(doiTuong = DoiTuongNhatKy.CT_DANG_CT, hanhDong = HanhDongNhatKy.UPDATE)
+    public CtDangCtResponse update(CtDangCtForm update, String idCtDangCt, MultipartFile file) {
+        CtDangCtEntity ctDangCtEntity = getById(idCtDangCt);
+        ctDangCtMapper.update(ctDangCtEntity, update);
+
+        if (file != null && !file.isEmpty()) {
+            // Xóa file cũ nếu có
+            if (ctDangCtEntity.getObjectName() != null) {
+                try {
+                    localStorage.delete(ctDangCtEntity.getObjectName());
+                } catch (IOException e) {
+                    log.warn("Không thể xóa file cũ: {}", e.getMessage());
+                }
+            }
+            String objectName = localStorage.store(file);
+            ctDangCtEntity.setTenFile(file.getOriginalFilename());
+            ctDangCtEntity.setDuongDanFile(baseUrl + "/" + objectName);
+            ctDangCtEntity.setObjectName(objectName);
+        }
+
+        if (!ctDangCtEntity.getStatus().equals(Status.Chờ_Duyệt)) {
+            ctDangCtEntity.setStatus(Status.Nháp);
+        } else {
+            ctDangCtEntity.setStatus(Status.Chờ_Duyệt);
+        }
         ctDangCtRepo.save(ctDangCtEntity);
         return ctDangCtMapper.toResponse(ctDangCtEntity);
     }
